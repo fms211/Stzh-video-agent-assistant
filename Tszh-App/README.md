@@ -1,6 +1,6 @@
 # Tszh Remote · 移动端源码
 
-main当前是Expo56/React Native0.85.3客户端，React19.2.3、Expo Router，包及app版本1.0.0。文档核对2026-10-02；Web/服务端1.40.0不代表手机同版本或已验收。手机阶段5完整体验仍待完成，阶段4也尚未结束。
+移动端使用 Expo 56、React Native 0.85.3、React 19.2.3 和 Expo Router。版本由[移动端清单](package.json)独立维护。设备权限、配对和真机交互需要实机验证。
 
 ## 当前源码与启动
 
@@ -44,4 +44,4 @@ package包含Capacitor8依赖，[capacitor.config.ts](capacitor.config.ts)指向
 
 真实手机权限、推送、深链、触屏/IME/缩放、后台/断线恢复、端到端媒体以及平台打包均需单独验证。本次未安装手机依赖、启动Expo或构建/发布APK。
 
-相关：[手机设计](DESIGN.md)、[设计要求](DESIGN_REQUIREMENTS.md)、[API](../API调用.md)、[验证指南](../docs/TESTING.md)。
+相关：[手机设计](DESIGN.md)、[设计要求](DESIGN_REQUIREMENTS.md)、[API](../docs/reference/api.md)、[验证指南](../docs/TESTING.md)。

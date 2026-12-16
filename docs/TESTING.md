@@ -1,57 +1,45 @@
-# 腾昇智和 · 检查与验收指南
+# 验证指南
 
-本文区分可运行的仓库检查和真实产品验收（main，2026-10-02）。阶段4尚未完成；历史开发/发布文件中的通过数只属于对应批次，不能当作本次执行结果。
+[文档导航](README.md) · [版本流程](guides/releases.md) · [本机启动](../README.zh-CN.md#快速启动)
 
-## 环境与命令
+## 发布前检查
 
-Node.js22.18+、npm以及目标平台可加载的SQLite依赖。先从根目录执行 `npm ci`、`npm --prefix server ci`。
+完整套件使用 Windows x64 和 Node.js 25.9.0。插件宿主需要运行时同时支持 `--permission` 和 `--allow-net`，已验证的组合见 [CI 配置](../.github/workflows/verify.yml)。前端的 Windows 运行时测试也会加载 `server/node_modules/better-sqlite3`，因此两个依赖目录都要安装。
 
-| 命令（根目录） | 作用与边界 |
-|---|---|
-| `npm run lint` | 当前ESLint配置；并不验证HTTP、数据库、外部模型或设备 |
-| `npm run build` | Next静态导出/构建检查；API运行与媒体结果另测 |
-| `npm run test:p0` | `node --test test/*.test.js` 后接服务端测试；前一段失败时后端段不会自动执行 |
-| `npm --prefix server test` | 单独后端Node测试 |
-| `node --test test/studio-context.test.js test/studio-retrieval.test.js test/studio-retrieval-corpus.test.js` | 公共上下文/检索的定向离线回归 |
+```bash
+npm ci
+npm --prefix server ci
+npm run release:verify
+```
 
-测试文件可能使用临时SQLite、真实本地HTTP、受控模型/插件替身或编译后的组件。分别记录所用环境，不能把fake adapter的通过视为真实厂商/媒体验收。Electron原生绑定检查还依赖匹配ABI文件，见[桌面指南](../electron/README.md)。
+`release:verify` 依次检查版本、运行 ESLint、前端与服务端测试、Webpack 静态构建，最后核对首页、登录页和注册页的版本标题。两组测试分别以两个进程并发运行，减少真实 npm 插件构建与其他测试争用资源的机会。任一步骤出错都会返回非零退出码。
 
-## 已跟踪的只读冒烟
+## 分项复现
 
-[stage4-readonly-smoke.cjs](../scripts/stage4-readonly-smoke.cjs)针对**已经启动且配置好**的隔离环境，不会创建全部预览资源。自行设置：
+| 命令 | 检查范围 |
+| --- | --- |
+| `npm run site:build` | 生成带相对资源路径的产品站，核对模板、图标、文件及站内锚点 |
+| `npm run site:check` | 构建产品站后用 Playwright 检查桌面与移动布局，详见[站点验证与打包](guides/publishing.md) |
+| `npm run release:check` | 前后端版本、两份锁文件、两个 README 版本链接及版本分支 |
+| `npm run lint` | 仓库 ESLint 规则覆盖的 Web 代码 |
+| `npm run test:p0` | 沿用 Node.js 默认并发，先运行前端测试，再运行服务端测试 |
+| `node --test test/release.test.js` | 用临时本地 Git 仓库演练连续版本、重复分支和版本冲突 |
+| `npm --prefix server test` | 服务端回归 |
+| `npm run build -- --webpack` | Next.js 生产静态导出与类型检查 |
+| `node scripts/stage4-memory-eval.cjs` | 合成样例下的记忆检索 |
+| `node scripts/stage4-retrieval-smoke.cjs` | 回环 HTTP 服务和隔离 SQLite 的检索联调 |
+| `node scripts/stage4-memory-store-smoke.cjs` | 隔离服务重启与数据恢复，需要本机端口 18082 可用 |
 
-~~~dotenv
-STZH_SMOKE_BASE=<隔离预览地址>
-STZH_SMOKE_USER=<测试账号>
-STZH_SMOKE_PASSWORD=<测试账号密码>
-~~~
+在仓库根目录执行上表命令。插件构建检查偶发超时时，可在 `server/` 目录单独执行 `node --test --test-concurrency=2 test/*.test.js`。保留首次失败与复跑结果，核对 npm 启动耗时。SQLite 原生模块加载失败时，核对 Node.js 版本与系统架构并在相应目录重装锁文件依赖。
 
-~~~bash
-node scripts/stage4-readonly-smoke.cjs
-~~~
+## 已有环境的只读检查
 
-脚本按现有账号登录并读取页面/API；先阅读脚本的检查范围，确认目标为自己的隔离预览，不能将“只读”理解为无需账户、环境或完全没有请求。本机旧文档提到的 `stage4-memory-eval.cjs`、`stage4-local-preview.cjs` 等未跟踪脚本并不在新克隆中提供。
+[只读冒烟脚本](../scripts/stage4-readonly-smoke.cjs)需要已启动的独立预览服务和测试账号。将 `STZH_SMOKE_BASE`、`STZH_SMOKE_USER` 和 `STZH_SMOKE_PASSWORD` 设为当前终端的环境变量，再执行 `node scripts/stage4-readonly-smoke.cjs`。脚本会登录并访问页面和 API。请使用专用测试环境与样例数据。
 
-## 文档变更校验
+## 验证记录
 
-文档维护应至少核对：
+- 文档改动需要核对相对链接、图片路径大小写、可执行命令及中英文配置的一致性。
+- 本地测试使用合成数据、临时数据库和受控服务。记录真实模型、Coze 媒体生成或第三方插件的验收时，应列出实际执行范围和结果。
+- 手机权限、触控、桌面原生模块及服务器部署各需对应环境。发布记录中应分别说明尚待验证的项目。
 
-1. 改动仅限约定Markdown；阶段记录、发布日期快照、第三方许可和工具指令的内容保持原样。
-2. 相对链接与图片目标存在，当前命令引用真实package scripts/受跟踪文件，不依赖本机未跟踪脚本。
-3. 环境变量名称、读取位置、默认端口、静态导出和运行入口与源码一致。
-4. 中英文README的功能、快速启动、状态和未验证项一致。
-5. 不把密钥、用户数据、真实服务地址或历史测试通过数写成当前执行证据。
-6. `git diff --check`，提交后核对远端SHA及文档变更范围。
-
-文档的路径/脚本静态检查不能证明候选Docker模板、生产部署或可选组件安装可运行。
-
-## 阶段4仍开放的验收
-
-- 真实Coze Bot、平台工具权限/配额、付费视频/图片与完整媒体任务链。
-- 不同模型厂商、网络环境和真实语料下的质量、成本及延迟；列表可读不等于推理已通过。
-- 独立的任务质量/检索盲评、生产灰度；默认shadow不能当作已启用enforce。
-- RAG路径可移植化、模型/语料准备及真实部署；共享资料不等于账户私有记忆。
-- 新Electron安装包、Node/Electron双ABI、目标机部署与跨设备恢复。
-- 手机阶段5完整体验、真机权限、触屏/IME/文字放大等专项检查。
-
-这些项目只在实际执行后记录结果；本次统一文档更新不自动启动真实付费模型、媒体调用或阶段4开发记录生成。
+[Electron 原生模块](../electron/README.md) · [移动端](../Tszh-App/README.md) · [部署](../deploy/DEPLOY.md)

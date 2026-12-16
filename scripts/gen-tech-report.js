@@ -1,4 +1,5 @@
 const fs = require("fs");
+const path = require("node:path");
 const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
   Header, Footer, AlignmentType, HeadingLevel, BorderStyle,
   WidthType, ShadingType, PageBreak, PageNumber, LevelFormat,
@@ -283,6 +284,9 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buf => {
-  fs.writeFileSync("D:/fms688_stzh-Agent/腾昇智和_技术报告.docx", buf);
-  console.log("OK: 文档已生成");
+  const directory = path.resolve(__dirname, "../output/reports");
+  fs.mkdirSync(directory, { recursive: true });
+  const report = path.join(directory, "腾昇智和_技术报告.docx");
+  fs.writeFileSync(report, buf);
+  console.log("已生成技术报告", report);
 });
