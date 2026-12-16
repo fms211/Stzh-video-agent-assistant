@@ -26,7 +26,7 @@
 
 ## 快速启动
 
-准备 Git、npm 和 Node.js 22.18 或更高版本。完整验证套件运行在 Windows x64 上。SQLite 需要与 Node.js 版本和平台匹配的原生模块。
+准备 Git、npm 和 Node.js。使用插件或执行完整验证时，选用 Windows x64 和 Node.js 25.9.0。SQLite 需要与 Node.js 版本和平台匹配的原生模块。
 
 ```bash
 git clone --branch main https://github.com/fms211/Stzh-video-agent-assistant.git

@@ -4,7 +4,7 @@
 
 ## 发布前检查
 
-完整套件使用 Windows x64。建议使用 Node.js 24，最低开发验证版本为 22.18。前端的 Windows 运行时测试也会加载 `server/node_modules/better-sqlite3`，因此两个依赖目录都要安装。
+完整套件使用 Windows x64 和 Node.js 25.9.0。插件宿主需要运行时同时支持 `--permission` 和 `--allow-net`，已验证的组合见 [CI 配置](../.github/workflows/verify.yml)。前端的 Windows 运行时测试也会加载 `server/node_modules/better-sqlite3`，因此两个依赖目录都要安装。
 
 ```bash
 npm ci

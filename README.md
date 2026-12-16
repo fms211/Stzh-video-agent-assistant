@@ -26,7 +26,7 @@ The screenshots use local sample data. The lighthouse example shows a text respo
 
 ## Quick start
 
-Use Git, npm and Node.js 22.18 or newer. The full verification suite runs on Windows x64. SQLite needs a native binding compatible with your Node.js version.
+Install Git, npm and Node.js. For plugins and the full verification suite, use Node.js 25.9.0 on Windows x64. SQLite needs a native binding compatible with your Node.js version.
 
 ```bash
 git clone --branch main https://github.com/fms211/Stzh-video-agent-assistant.git
