@@ -140,6 +140,7 @@ test("saved original workflow input governs recall while references, replay and 
   assert.equal(next.status, 200);
   selected(next.body.contextTrace, "workflow_original_input");
   const sent = wires[1].messages.at(-1).content;
+  assert.ok(sent.includes(JSON.stringify({ topic: task })), "later steps retain the saved brief even without a length limit");
   assert.ok(sent.includes(unrelated));
   assert.ok(sent.includes(body.referenceNotes[0]));
   assert.equal((await request(run.route, stranger.token)).status, 404);

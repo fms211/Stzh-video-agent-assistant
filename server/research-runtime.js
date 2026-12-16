@@ -238,7 +238,7 @@ class ResearchRuntime {
             try {domain=url?new URL(url).hostname:null;} catch {continue;}
             const sourceId=`source_${createHash("sha256").update(`${id}:${step.id}:${url||source.title}`).digest("hex").slice(0,16)}`;
             if(s.sources.some(x=>x.id===sourceId))continue;
-            const item={id:sourceId,sourceType:step.plugin?"plugin":step.tool==="rag_search"?"rag":"web",title:String(source.title||"检索资料"),url,domain,publishedAt:null,retrievedAt:nowIso(),excerpt:String(source.excerpt||source.snippet||"").slice(0,10000),toolCallId:`${id}:${step.id}`,citedBy:[],trust:step.tool==="rag_search"?"project_knowledge":"untrusted",...(step.plugin?{pluginId:step.plugin.pluginId,pluginVersion:step.plugin.version}:{})};
+            const item={id:sourceId,sourceType:step.plugin?"plugin":step.tool==="rag_search"?"rag":"web",title:String(source.title||"检索资料"),url,domain,publishedAt:null,retrievedAt:nowIso(),excerpt:String(source.excerpt||source.snippet||"").slice(0,10000),toolCallId:`${id}:${step.id}`,citedBy:[],trust:step.tool==="rag_search"?(source.knowledgeScope==="shared"?"shared_knowledge":"project_knowledge"):"untrusted",...(step.plugin?{pluginId:step.plugin.pluginId,pluginVersion:step.plugin.version}:{})};
             s.sources.push(item);this._emit(record,"source.added",{source:item});
           }
           this._emit(record,"tool.completed",{stepId:step.id,tool:step.tool});

@@ -296,6 +296,22 @@ test("lost confirmation response is resolved by reading the committed task and r
   }
 });
 
+test("collaboration truncation stops before later roles and never creates a delivery task", async () => {
+  const provider = await jsonRequest("/api/model-providers", tokenA, "POST", { name: "Truncated collaboration", protocol: "openai", baseUrl: "https://collaboration.invalid/v1", model: "fixture", apiKey: "synthetic-key", makeActive: true });
+  assert.equal(provider.response.status, 201);
+  const project = await jsonRequest("/api/creative-projects", tokenA, "POST", { name: "协作完整性" });
+  const created = await jsonRequest("/api/agent-runs", tokenA, "POST", { projectId: project.body.project.id, task: "简短完整的文字方案", budget: "economy" });
+  const beforeTasks = db.prepare("SELECT count(*) n FROM tasks").get().n;
+  let calls = 0;
+  global.fetch = async () => { calls++; return Response.json({ choices: [{ finish_reason: "length", message: { content: "不完整的主管计划" } }] }); };
+  const started = await jsonRequest(`/api/agent-runs/${created.body.run.id}/start`, tokenA, "POST", {});
+  assert.equal(started.response.status, 502); assert.equal(started.body.run.status, "failed");
+  assert.match(started.body.error.message, /结果不完整/); assert.equal(calls, 1);
+  assert.equal(db.prepare("SELECT count(*) n FROM tasks").get().n, beforeTasks);
+  const repeated = await jsonRequest(`/api/agent-runs/${created.body.run.id}/start`, tokenA, "POST", {});
+  assert.equal(repeated.response.status, 409); assert.equal(calls, 1);
+});
+
 test("concurrent start requests claim one run exactly once before spending model calls", async () => {
   const provider = await request("/api/model-providers", {
     method: "POST",
