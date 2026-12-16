@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback, type ReactNode } from "react";
+import { useSelectionIndicator } from "@/app/visuals/InteractionFeedback";
 import { motion } from "motion/react";
 import { LogIn, UserRound } from "lucide-react";
 import type { AccessMode } from "@/app/lib/entry-flow";
@@ -8,6 +9,7 @@ import { getToken, resolveApiBase } from "@/app/lib/auth";
 import { captureNotificationClient, createNotificationFeed, notificationTaskId } from "@/app/lib/notification-client";
 import { connectAccountEvents } from "@/app/lib/account-realtime";
 import { useAuth } from "./AuthProvider";
+import { LiquidGlassSurface } from "./LiquidGlassSurface";
 import { fetchWeather, getWeatherIcon, getWeatherMood, getWeatherGlowColor, type WeatherData } from "@/app/lib/weather";
 import {
   Film,
@@ -49,11 +51,11 @@ function normalizeNotification(value: unknown): Notification | null {
   const timestamp = typeof sourceTime === "number" && sourceTime < 10_000_000_000
     ? sourceTime * 1000
     : sourceTime as string | number;
-  const time = new Date(timestamp || Date.now());
+  const time = new Date(typeof timestamp === "string" || typeof timestamp === "number" ? timestamp : NaN);
   const type = ["success", "error", "info"].includes(String(row.type))
     ? row.type as Notification["type"]
     : "info";
-  return { id: row.id, title: row.title, message: row.message, time, read: Boolean(row.read), type };
+  return { id: row.id, title: row.title, message: row.message, time, read: row.read === true || row.read === 1, type };
 }
 
 type Props = {
@@ -67,48 +69,6 @@ type Props = {
   reducedMotion?: boolean;
 };
 
-// 弹簧物理参数
-const SPRING = {
-  stiffness: 100,
-  damping: 12,
-  mass: 1,
-  precision: 0.001,
-};
-
-// 弹簧插值器
-class SpringValue {
-  current: number;
-  target: number;
-  velocity: number;
-
-  constructor(initial: number) {
-    this.current = initial;
-    this.target = initial;
-    this.velocity = 0;
-  }
-
-  setTarget(target: number) {
-    this.target = target;
-  }
-
-  update(dt: number): boolean {
-    const displacement = this.current - this.target;
-    const springForce = -SPRING.stiffness * displacement;
-    const dampingForce = -SPRING.damping * this.velocity;
-    const acceleration = (springForce + dampingForce) / SPRING.mass;
-
-    this.velocity += acceleration * dt;
-    this.current += this.velocity * dt;
-
-    if (Math.abs(displacement) < SPRING.precision && Math.abs(this.velocity) < SPRING.precision) {
-      this.current = this.target;
-      this.velocity = 0;
-      return false;
-    }
-    return true;
-  }
-}
-
 const WINDOW_SIZE = PAGE_TABS.length; // 五个页面始终可达，无需滚轮发现隐藏入口。
 
 export default function NavigationBar({
@@ -121,12 +81,30 @@ export default function NavigationBar({
   onAuthOpen,
   reducedMotion = false,
 }: Props) {
-  const { user } = useAuth();
-  const [hovered, setHovered] = useState<Page | null>(null);
+  const { user, verification, notice } = useAuth();
   const [scrollPulse, setScrollPulse] = useState<Page | null>(null);
   const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navRef = useRef<HTMLElement>(null);
-  const rafRef = useRef<number>(0);
+  const tabTrack = useSelectionIndicator(page);
+
+  // Text enlargement may wrap navigation labels; reserve the rendered height.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const root = document.documentElement;
+    const previous = root.style.getPropertyValue("--workspace-nav-clearance");
+    const update = () => root.style.setProperty("--workspace-nav-clearance", `${Math.max(86, Math.ceil(nav.getBoundingClientRect().bottom) + 8)}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(nav);
+    window.addEventListener("resize", update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+      if (previous) root.style.setProperty("--workspace-nav-clearance", previous);
+      else root.style.removeProperty("--workspace-nav-clearance");
+    };
+  }, []);
 
   // 滑动窗口偏移（0 = 显示前4个, 1 = 显示后4个）
   const [windowStart, setWindowStart] = useState(0);
@@ -137,95 +115,40 @@ export default function NavigationBar({
 
   // 天气状态
   const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState(true);
   const [weatherIcon, setWeatherIcon] = useState<string>("🌤️");
   const [glowColor, setGlowColor] = useState<string>("var(--glow-warm)");
 
   // 通知状态
   const notificationOwner = user ? `user:${user.id}` : "guest";
-  const [notificationState, setNotificationState] = useState({ owner: notificationOwner, rows: [] as Notification[], busy: false, error: "" });
-  const notifications = notificationState.owner === notificationOwner ? notificationState.rows : [];
-  const notificationError = notificationState.owner === notificationOwner ? notificationState.error : "";
-  const notificationBusy = notificationState.owner === notificationOwner && notificationState.busy;
+  const [notificationState, setNotificationState] = useState({ owner: notificationOwner, rows: [] as Notification[], busy: false, loading: true, error: "" });
   const notificationFeed = useRef<ReturnType<typeof createNotificationFeed> | null>(null);
+  const notificationScopeCurrent = notificationState.owner === notificationOwner && Boolean(notificationFeed.current?.current());
+  const notifications = notificationScopeCurrent ? notificationState.rows : [];
+  const notificationError = notificationScopeCurrent ? notificationState.error : "";
+  const notificationBusy = notificationScopeCurrent && notificationState.busy;
+  const notificationLoading = !notificationScopeCurrent || notificationState.loading;
   const [showNotifications, setShowNotifications] = useState(false);
+  const [notificationSessionRevision, setNotificationSessionRevision] = useState(0);
   const notifRef = useRef<HTMLDivElement>(null);
+  const notifButtonRef = useRef<HTMLButtonElement>(null);
+  const notifPanelRef = useRef<HTMLDivElement>(null);
   const unreadCount = notifications.filter((n) => !n.read).length;
-
-  // 按钮弹簧动画
-  const buttonSprings = useRef<Map<string, SpringValue>>(new Map());
-  const [buttonStates, setButtonStates] = useState<Map<string, { scale: number; glow: number }>>(new Map());
-
-  // 初始化按钮弹簧
-  const getButtonSpring = useCallback((key: string) => {
-    if (!buttonSprings.current.has(key)) {
-      buttonSprings.current.set(key, new SpringValue(1));
-    }
-    return buttonSprings.current.get(key)!;
-  }, []);
-
-  // 动画循环（reducedMotion 时跳过 RAF，直接落到目标值）
+  const previousUnread = useRef<{ owner: string; ids: Set<string>; nextPulse: number } | null>(null);
   useEffect(() => {
-    if (reducedMotion) return;
-    let lastTime = performance.now();
-
-    const animate = (currentTime: number) => {
-      const dt = Math.min((currentTime - lastTime) / 1000, 0.05);
-      lastTime = currentTime;
-
-      let needsUpdate = false;
-
-      // 更新按钮弹簧
-      const newStates = new Map<string, { scale: number; glow: number }>();
-      buttonSprings.current.forEach((spring, key) => {
-        if (spring.update(dt)) {
-          needsUpdate = true;
-        }
-        newStates.set(key, {
-          scale: spring.current,
-          glow: Math.max(0, (spring.current - 1) * 10),
-        });
-      });
-
-      if (needsUpdate) {
-        setButtonStates(new Map(newStates));
-      }
-
-      rafRef.current = requestAnimationFrame(animate);
-    };
-
-    rafRef.current = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [reducedMotion]);
-
-  // 按钮鼠标事件
-  const handleButtonEnter = useCallback((key: Page) => {
-    setHovered(key);
-    const spring = getButtonSpring(key);
-    if (reducedMotion) { setButtonStates((m) => new Map(m).set(key, { scale: 1.08, glow: 0.8 })); return; }
-    spring.setTarget(1.08);
-    spring.velocity = 2;
-  }, [getButtonSpring, reducedMotion]);
-
-  const handleButtonLeave = useCallback((key: Page) => {
-    setHovered(null);
-    const spring = getButtonSpring(key);
-    if (reducedMotion) { setButtonStates((m) => new Map(m).set(key, { scale: 1, glow: 0 })); return; }
-    spring.setTarget(1);
-  }, [getButtonSpring, reducedMotion]);
-
-  const handleButtonDown = useCallback((key: Page) => {
-    const spring = getButtonSpring(key);
-    if (reducedMotion) { setButtonStates((m) => new Map(m).set(key, { scale: 0.92, glow: 0 })); return; }
-    spring.setTarget(0.92);
-    spring.velocity = -3;
-  }, [getButtonSpring, reducedMotion]);
-
-  const handleButtonUp = useCallback((key: Page) => {
-    const spring = getButtonSpring(key);
-    if (reducedMotion) { setButtonStates((m) => new Map(m).set(key, { scale: 1, glow: 0 })); return; }
-    spring.setTarget(1.05);
-    spring.velocity = 5;
-  }, [getButtonSpring, reducedMotion]);
+    if (notificationLoading || !notificationScopeCurrent) return;
+    const prior = previousUnread.current;
+    const ids = new Set(notificationState.rows.filter(note => !note.read).map(note => note.id));
+    const sameOwner = prior?.owner === notificationOwner;
+    const now = performance.now();
+    let nextPulse = sameOwner ? prior.nextPulse : 0;
+    if (!showNotifications && !reducedMotion && !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+      sameOwner && now >= nextPulse && Array.from(ids).some(id => !prior.ids.has(id))) {
+      notifButtonRef.current?.animate([{ filter:"brightness(1)" }, { filter:"brightness(1.14)" }, { filter:"brightness(1)" }], { duration:220 });
+      nextPulse = now + 1000;
+    }
+    previousUnread.current = { owner: notificationOwner, ids, nextPulse };
+  }, [notificationState.rows, notificationOwner, notificationScopeCurrent, notificationLoading, reducedMotion, showNotifications]);
 
   // 实时时钟
   useEffect(() => {
@@ -239,12 +162,15 @@ export default function NavigationBar({
     return () => clearInterval(timer);
   }, []);
 
-  // 获取天气
+  // 获取天气；缺失配置和离线状态不显示伪造温度。
   useEffect(() => {
+    let disposed = false;
     const loadWeather = async () => {
       const data = await fetchWeather();
+      if (disposed) return;
+      setWeather(data);
+      setWeatherLoading(false);
       if (data) {
-        setWeather(data);
         setWeatherIcon(getWeatherIcon(data.icon));
         const mood = getWeatherMood(data.icon);
         setGlowColor(getWeatherGlowColor(mood));
@@ -252,13 +178,19 @@ export default function NavigationBar({
     };
     loadWeather();
     const timer = setInterval(loadWeather, 30 * 60 * 1000);
-    return () => clearInterval(timer);
+    return () => { disposed = true; clearInterval(timer); };
+  }, []);
+
+  useEffect(() => {
+    const changed = () => setNotificationSessionRevision(value => value + 1);
+    window.addEventListener("tszh_data_owner_changed", changed);
+    return () => window.removeEventListener("tszh_data_owner_changed", changed);
   }, []);
 
   // 读取通知
   useEffect(() => {
     const client = captureNotificationClient();
-    const feed = createNotificationFeed(client, state => setNotificationState({ ...state, owner: notificationOwner, rows: state.rows.map(normalizeNotification).filter((item): item is Notification => Boolean(item)) }));
+    const feed = createNotificationFeed(client, state => setNotificationState({ ...state, owner: client.owner, rows: state.rows.map(normalizeNotification).filter((item): item is Notification => Boolean(item)) }));
     notificationFeed.current = feed;
     feed.start();
     const handleNewNotif = () => { void feed.refresh(); };
@@ -286,25 +218,30 @@ export default function NavigationBar({
       feed.dispose(); notificationFeed.current = null;
       stopRealtime?.();
     };
-  }, [notificationOwner]);
+  }, [notificationOwner, notificationSessionRevision]);
 
-  // 点击外部关闭通知面板 + ESC 关闭
+  // Non-modal notification popover: focus enters it; Escape returns to its trigger.
   useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
-        setShowNotifications(false);
-      }
+    if (!showNotifications) return;
+    const handleOutside = (event: MouseEvent | FocusEvent) => {
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) setShowNotifications(false);
     };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setShowNotifications(false);
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      setShowNotifications(false);
+      if (notifButtonRef.current?.isConnected) notifButtonRef.current.focus({ preventScroll: true });
     };
-    document.addEventListener("mousedown", handleClick);
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("focusin", handleOutside);
     document.addEventListener("keydown", handleKey);
+    notifPanelRef.current?.focus({ preventScroll: true });
     return () => {
-      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("focusin", handleOutside);
       document.removeEventListener("keydown", handleKey);
     };
-  }, []);
+  }, [showNotifications]);
 
   // 标记全部已读
   const markAllRead = () => {
@@ -318,6 +255,7 @@ export default function NavigationBar({
 
   // 格式化时间
   const formatNotifTime = (date: Date) => {
+    if (!Number.isFinite(date.getTime())) return "时间未知";
     const now = new Date();
     const diff = now.getTime() - date.getTime();
     if (diff < 60000) return "刚刚";
@@ -395,7 +333,7 @@ export default function NavigationBar({
         style={{ "--weather-glow": glowColor } as React.CSSProperties}
         aria-label="主导航"
       >
-        <div className="nav-bar-inner">
+        <LiquidGlassSurface variant="bar" className="nav-bar-inner">
           {/* 品牌恒星标记（与 splash 共享 layoutId 动画） */}
           <div className="nav-brand-core">
             {showBrandCore ? (
@@ -424,13 +362,17 @@ export default function NavigationBar({
               <span className="nav-time">{time}</span>
               <span className="nav-date">{date}</span>
             </div>
-            {weather && (
+            {weather ? (
               <div className="nav-weather-block pixel-corners">
                 <span className="nav-weather-icon">{weatherIcon}</span>
                 <div className="nav-weather-info">
                   <span className="nav-weather-temp">{weather.temp}°</span>
                   <span className="nav-weather-text">{weather.text}</span>
                 </div>
+              </div>
+            ) : (
+              <div className="nav-weather-block" title={weatherLoading ? "正在读取天气" : "天气暂不可用"}>
+                <span className="nav-weather-text">{weatherLoading ? "天气加载中…" : "天气暂不可用"}</span>
               </div>
             )}
           </div>
@@ -444,31 +386,20 @@ export default function NavigationBar({
             } as React.CSSProperties}
           >
             <div
+              ref={tabTrack}
               className="nav-tabs-track"
               style={{ transform: `translateX(-${windowStart * 100 / WINDOW_SIZE}%)` }}
             >
               {PAGE_TABS.map((tab) => {
-                const state = buttonStates.get(tab.key) || { scale: 1, glow: 0 };
                 const isActive = page === tab.key;
-                const isHovered = hovered === tab.key;
 
                 return (
                   <button
                     key={tab.key}
                     type="button"
-                    className={`nav-tab ${isActive ? "active" : ""} ${isHovered ? "hovered" : ""} ${scrollPulse === tab.key ? "pulse" : ""}`}
-                    style={{
-                      transform: `scale(${state.scale})`,
-                      boxShadow: isHovered || isActive
-                        ? `0 ${4 * state.scale}px ${12 * state.scale}px rgba(0,0,0,0.3), 0 0 ${20 + state.glow * 2}px color-mix(in srgb, var(--glow-warm) ${15 + state.glow}%, transparent)`
-                        : undefined,
-                    }}
+                    className={`nav-tab ${isActive ? "active" : ""} ${scrollPulse === tab.key ? "pulse" : ""}`}
                     disabled={locked}
                     onClick={() => handleTabClick(tab.key)}
-                    onMouseEnter={() => handleButtonEnter(tab.key)}
-                    onMouseLeave={() => handleButtonLeave(tab.key)}
-                    onMouseDown={() => handleButtonDown(tab.key)}
-                    onMouseUp={() => handleButtonUp(tab.key)}
                     aria-label={tab.label}
                     aria-current={isActive ? "page" : undefined}
                     title={tab.label}
@@ -477,7 +408,7 @@ export default function NavigationBar({
                     <span
                       className="nav-tab-label"
                       style={{
-                        maxWidth: locked ? 0 : 100,
+                        maxWidth: locked ? 0 : "none",
                         opacity: locked ? 0 : 1,
                         marginLeft: locked ? 0 : 4,
                       }}
@@ -514,24 +445,28 @@ export default function NavigationBar({
               </button>
             )}
             {!locked && accessMode === "authenticated" && user && (
-              <button type="button" className="nav-user-chip" title={user.displayName || user.username} aria-label="管理账户" onClick={onAuthOpen}>
+              <button type="button" className="nav-user-chip" title={notice || user.displayName || user.username} aria-label={notice ? `管理账户：${notice}` : "管理账户"} onClick={onAuthOpen}>
                 <UserRound size={13} aria-hidden="true" /><span className="nav-user-name">{user.displayName || user.username}</span>
+                {(notice || verification !== "verified") && <span className="nav-user-status" aria-hidden="true" />}
               </button>
             )}
 
             <button
               type="button"
+              ref={notifButtonRef}
               className={`nav-notif-btn pixel-corners ${showNotifications ? "active" : ""}`}
+              aria-haspopup="dialog"
+              aria-controls={showNotifications ? "workspace-notifications" : undefined}
               onClick={() => setShowNotifications(!showNotifications)}
               aria-label="通知"
               aria-expanded={showNotifications}
             >
               <span className="nav-notif-icon"><Bell size={15} strokeWidth={1.8} /></span>
-              {unreadCount > 0 && <span className="nav-notif-badge">{unreadCount}</span>}
+              {unreadCount > 0 && <span className="nav-notif-badge" aria-label={`${unreadCount} 条未读通知`}>{unreadCount}</span>}
             </button>
 
             {showNotifications && (
-              <div className="nav-notif-panel edge-glow edge-glow-subtle">
+              <div ref={notifPanelRef} id="workspace-notifications" role="dialog" aria-label="通知" tabIndex={-1} className="nav-notif-panel edge-glow edge-glow-subtle">
                 <div className="nav-notif-header">
                   <span className="nav-notif-title">通知</span>
                   <div className="nav-notif-actions">
@@ -543,12 +478,11 @@ export default function NavigationBar({
                     )}
                   </div>
                 </div>
-                {notificationError && <div className="nav-notif-empty" role="alert">{notificationError} <button type="button" disabled={notificationBusy} onClick={() => void notificationFeed.current?.refresh()}>重新读取</button></div>}
-                <div className="nav-notif-list">
-                  {notifications.length === 0 ? (
-                    <div className="nav-notif-empty">暂无通知</div>
-                  ) : (
-                    notifications.map((n) => (
+                <div className="nav-notif-list" aria-busy={notificationLoading || notificationBusy}>
+                  {(notificationLoading || notificationBusy) && <div className="nav-notif-empty" role="status">{notificationBusy ? "正在更新通知…" : notifications.length ? "正在刷新通知…" : "正在读取通知…"}</div>}
+                  {notificationError && <div className="nav-notif-empty" role="alert">{notificationError} <button type="button" disabled={notificationBusy || notificationLoading} onClick={() => void notificationFeed.current?.refresh()}>重新读取</button></div>}
+                  {notifications.length === 0 && !notificationLoading && !notificationBusy && !notificationError && <div className="nav-notif-empty">暂无通知</div>}
+                  {notifications.map((n) => (
                       <div key={n.id} className={`nav-notif-item ${n.read ? "" : "unread"}`}>
                         <span className={`nav-notif-type ${n.type}`}>
                           {n.type === "success" ? <Check size={8} strokeWidth={2.5} /> : n.type === "error" ? <X size={8} strokeWidth={2.5} /> : <Info size={8} strokeWidth={2.5} />}
@@ -557,16 +491,15 @@ export default function NavigationBar({
                           <span className="nav-notif-item-title" title={n.title}>{n.title}</span>
                           <span className="nav-notif-item-msg" title={n.message}>{n.message}</span>
                           {onOpenTask && notificationTaskId(n.id) && <button type="button" className="nav-notif-action" onClick={() => { onOpenTask(notificationTaskId(n.id)!); setShowNotifications(false); }}>查看任务</button>}
+                          <span className="nav-notif-time">{formatNotifTime(n.time)}</span>
                         </div>
-                        <span className="nav-notif-time">{formatNotifTime(n.time)}</span>
                       </div>
-                    ))
-                  )}
+                    ))}
                 </div>
               </div>
             )}
           </div>
-        </div>
+        </LiquidGlassSurface>
       </nav>
 
       <style>{`
@@ -802,7 +735,7 @@ export default function NavigationBar({
           font-size: var(--text-label-size);
           letter-spacing: 0.04em;
           cursor: pointer;
-          transition: color 0.15s, border-color 0.15s, background 0.15s;
+          transition: color 0.15s, border-color 0.15s, background 0.15s, scale 0.12s ease-out;
           white-space: nowrap;
           transform-origin: center center;
           text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
@@ -810,6 +743,9 @@ export default function NavigationBar({
           outline: none; line-height: var(--text-label-line); }
 
         /* 焦点状态 - 键盘导航 */
+        @media (prefers-reduced-motion: no-preference) {
+          :root:not([data-reduced-motion=true]) .nav-tab:enabled:active { scale: .97; }
+        }
         .nav-tab:focus-visible {
           border-color: var(--glow-warm);
           box-shadow: 0 0 0 2px color-mix(in srgb, var(--glow-warm) 40%, transparent);
@@ -882,8 +818,9 @@ export default function NavigationBar({
 
         .nav-tab-label {
           transition: max-width 0.28s var(--ease-out-expo), opacity 0.2s var(--ease-out-expo);
-          overflow: hidden;
-          white-space: nowrap;
+          min-width: 0;
+          white-space: normal;
+          overflow-wrap: anywhere;
         }
 
         /* 右侧通知 */
@@ -983,8 +920,10 @@ export default function NavigationBar({
           top: calc(100% + 6px);
           right: 0;
           width: min(360px, calc(100vw - 32px));
-          max-height: 420px;
-          border-radius: 12px;
+          max-height: min(420px, calc(100svh - 120px));
+          display: flex;
+          flex-direction: column;
+          border-radius: var(--shape-card);
           background: var(--space-panel);
           border: 1px solid var(--border-subtle);
           box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 0 20px color-mix(in srgb, var(--glow-warm) 8%, transparent);
@@ -1000,6 +939,9 @@ export default function NavigationBar({
 
         .nav-notif-header {
           display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          flex-shrink: 0;
           align-items: center;
           justify-content: space-between;
           padding: 8px 10px;
@@ -1011,11 +953,11 @@ export default function NavigationBar({
           font-weight: var(--weight-semibold);
           color: var(--foreground);
           letter-spacing: 0.04em; line-height: var(--text-label-line); }
-        .nav-notif-actions { display: flex; gap: 5px; }
+        .nav-notif-actions { display: flex; flex-wrap: wrap; gap: 5px; }
         .nav-notif-action {
-          min-height: 28px;
-          padding: 4px 7px;
-          border-radius: 4px;
+          min-height: 44px;
+          padding: 6px 10px;
+          border-radius: var(--shape-control);
           border: none;
           background: transparent;
           color: var(--text-muted);
@@ -1028,7 +970,7 @@ export default function NavigationBar({
         }
         .nav-notif-action:focus-visible { outline: 2px solid var(--glow-warm); outline-offset: 2px; }
 
-        .nav-notif-list { max-height: 350px; overflow-y: auto; }
+        .nav-notif-list { min-height: 0; overflow-y: auto; overflow-wrap: anywhere; }
 
         .nav-notif-empty {
           padding: 24px 12px;
@@ -1072,11 +1014,6 @@ export default function NavigationBar({
           font-size: var(--text-caption-size);
           line-height: var(--text-caption-line);
           color: var(--text-muted);
-          display: -webkit-box;
-          -webkit-line-clamp: 3;
-          line-clamp: 3;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
           white-space: normal;
           overflow-wrap: anywhere;
         }
@@ -1084,8 +1021,8 @@ export default function NavigationBar({
           font-size: var(--text-caption-size);
           line-height: var(--text-caption-line);
           color: var(--text-muted);
-          white-space: nowrap;
-          flex-shrink: 0;
+          white-space: normal;
+          overflow-wrap: anywhere;
         }
         :root[data-reduced-motion="true"] .nav-notif-panel,
         :root[data-reduced-motion="true"] .nav-notif-badge { animation: none; }

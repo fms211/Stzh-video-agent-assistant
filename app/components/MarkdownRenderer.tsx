@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import rehypeSanitize from "rehype-sanitize";
 import SquishSwitch from "./SquishSwitch";
+import HeadingContent from "./HeadingContent";
 
 export default function MarkdownRenderer({ content }: { content: string }) {
   return (
@@ -12,6 +13,12 @@ export default function MarkdownRenderer({ content }: { content: string }) {
       remarkPlugins={[remarkGfm]}
       rehypePlugins={[rehypeHighlight, rehypeSanitize]}
       components={{
+        h1({ node: _node, children, ...props }) { return <h1 {...props}><HeadingContent>{children}</HeadingContent></h1>; },
+        h2({ node: _node, children, ...props }) { return <h2 {...props}><HeadingContent>{children}</HeadingContent></h2>; },
+        h3({ node: _node, children, ...props }) { return <h3 {...props}><HeadingContent>{children}</HeadingContent></h3>; },
+        h4({ node: _node, children, ...props }) { return <h4 {...props}><HeadingContent>{children}</HeadingContent></h4>; },
+        h5({ node: _node, children, ...props }) { return <h5 {...props}><HeadingContent>{children}</HeadingContent></h5>; },
+        h6({ node: _node, children, ...props }) { return <h6 {...props}><HeadingContent>{children}</HeadingContent></h6>; },
         // GFM task lists are read-only; share the site's switch appearance.
         input({ node: _node, type, ...props }) {
           if (type === "checkbox") return <SquishSwitch {...props} disabled aria-label={props.checked ? "已完成的任务" : "未完成的任务"} />;

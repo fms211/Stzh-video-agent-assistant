@@ -14,7 +14,8 @@ function loadPreviewEncryptionKey(dataDir) {
   return key;
 }
 
-function createLocalModelPreviewFetch(nativeFetch, { resolveHost } = {}) {
+function createLocalModelPreviewFetch(nativeFetch, { resolveHost, model = "mimo-v2.6-flash" } = {}) {
+  if (!["mimo-v2.6-flash", "mimo-v2.6-pro"].includes(model)) throw new Error("当前文字预览模型未在允许列表中");
   const counts = { blockedOutbound: 0, modelListRequests: 0, textRequests: 0, mediaGenerationCalls: 0 };
   const block = message => {
     counts.blockedOutbound++;
@@ -34,13 +35,13 @@ function createLocalModelPreviewFetch(nativeFetch, { resolveHost } = {}) {
       let payload;
       try { payload = JSON.parse(options.body); } catch { return block("文字请求格式无效"); }
       const budget = payload.max_completion_tokens ?? payload.max_tokens;
-      if (payload.model !== "mimo-v2.6-flash" || payload.thinking?.type !== "disabled"
+      if (payload.model !== model || payload.thinking?.type !== "disabled"
         || !Number.isSafeInteger(budget) || budget < 1 || budget > 4096 || payload.stream
         || payload.tools || payload.tool_choice || payload.functions || payload.function_call
         || !Array.isArray(payload.messages) || !payload.messages.length || payload.messages.length > 200
         || payload.messages.some(message => !["system", "user", "assistant"].includes(message.role) || typeof message.content !== "string")
         || Buffer.byteLength(options.body, "utf8") > 131072) {
-        return block("当前验收预览支持 mimo-v2.6-flash 的纯文字请求：关闭思考，回复上限不超过4096，且不调用工具");
+        return block(`当前文字通道支持 ${model}：关闭思考，回复上限不超过4096，且不调用工具`);
       }
     }
     let dispatcher;

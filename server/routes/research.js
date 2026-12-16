@@ -35,7 +35,7 @@ function createRuntime(app) {
       const response=await fetch(`${base.replace(/\/$/,"")}/rag/retrieve`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:String(input.query||""),top_k:5,user_id:ctx.userId,project_id:ctx.input.projectId}),signal:AbortSignal.any([ctx.signal,AbortSignal.timeout(30000)])});
       if(!response.ok)throw new ResearchError("UPSTREAM_ERROR",`知识库服务返回 HTTP ${response.status}`);
       const body=await response.json();
-      return {sources:(body.results||[]).map(row=>({title:row.title||row.metadata?.source||"项目知识资料",url:row.url||null,excerpt:row.content||row.text||row.document||""}))};
+      return {sources:(body.results||[]).map(row=>({title:row.title||row.metadata?.source||"共享知识资料",url:row.url||null,excerpt:row.content||row.text||row.document||"",knowledgeScope:"shared"}))};
     },
   },model:async(input,ctx)=>{
     const row=providerFor(ctx.userId,ctx.input);

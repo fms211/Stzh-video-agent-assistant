@@ -1,4 +1,6 @@
 "use client";
+import { LiquidMaterialBackdrop } from "@/app/components/LiquidMaterialBackdrop";
+import HeadingContent from "../HeadingContent";
 
 // 插件中心 — 四步安装向导（规划 Task 12 Step 4）
 // 固定 stepper：来源 → manifest/依赖/脚本 → 权限/沙箱 → 最终确认。
@@ -19,7 +21,7 @@ type Props = {
 };
 
 const TIER_LABEL: Record<PluginPermissionTier, string> = { safe: "安全", standard: "标准", full: "完全" };
-const STEPS = ["来源", "Manifest / 依赖 / 脚本", "权限 / 沙箱", "最终确认"] as const;
+const STEPS = ["来源", "版本与依赖", "权限与沙箱", "最终确认"] as const;
 
 export function PluginInstallFlow({ adapter, source, onClose, onInstalled }: Props) {
   const [step, setStep] = useState(0);
@@ -33,15 +35,26 @@ export function PluginInstallFlow({ adapter, source, onClose, onInstalled }: Pro
   const [acceptsWeakSandbox, setAcceptsWeakSandbox] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [closeConfirmation, setCloseConfirmation] = useState(false);
 
   const effectiveSource: PluginSource =
     source.type === "npm" ? { type: "npm", spec } : source.type === "git" ? { type: "git", url: gitUrl, ref: gitRef || null } : source;
+  const hasDraft = JSON.stringify(effectiveSource) !== JSON.stringify(source) || Boolean(preview);
+  const requestClose = () => {
+    if (busy) return;
+    if (hasDraft) setCloseConfirmation(true); else onClose();
+  };
 
   const resolve = useCallback(async () => {
     setBusy(true);
     setError("");
     try {
       const result = await adapter.resolveSource(effectiveSource);
+      if (preview && (preview.previewHash !== result.previewHash || preview.contentHash !== result.contentHash)) {
+        setAcceptsUnsigned(false);
+        setAcceptsInternetScripts(false);
+        setAcceptsWeakSandbox(false);
+      }
       setPreview(result);
       setAcceptedTier(result.manifest.requestedPermissionTier);
       setStep(1);
@@ -50,7 +63,7 @@ export function PluginInstallFlow({ adapter, source, onClose, onInstalled }: Pro
     } finally {
       setBusy(false);
     }
-  }, [adapter, effectiveSource]);
+  }, [adapter, effectiveSource, preview]);
 
   const confirmInstall = useCallback(async () => {
     if (!preview) return;
@@ -77,27 +90,38 @@ export function PluginInstallFlow({ adapter, source, onClose, onInstalled }: Pro
   const needsInternetRisk = Boolean(preview && preview.buildScripts.length > 0);
   const needsFullRisk = Boolean(preview && preview.manifest.requestedPermissionTier === "full");
   const needsSandboxRisk = Boolean(preview && !preview.strongSandboxAvailable);
-  const allRisksAccepted = (!needsUnsignedRisk || acceptsUnsigned) && (!needsInternetRisk || acceptsInternetScripts) && (!needsSandboxRisk || acceptsWeakSandbox);
+  const riskChoices = [
+    ...(needsUnsignedRisk ? [acceptsUnsigned] : []),
+    ...(needsInternetRisk ? [acceptsInternetScripts] : []),
+    ...(needsSandboxRisk ? [acceptsWeakSandbox] : []),
+  ];
+  const allRisksAccepted = riskChoices.every(Boolean);
 
   return (
-    <PluginDialog label="插件安装向导" busy={busy} onClose={onClose}>
-      <div className="pc-stepper__panel">
+    <><PluginDialog label="插件安装向导" busy={busy} onClose={requestClose}>
+      <div className="pc-stepper__panel liquid-material-host"><LiquidMaterialBackdrop />
         <div className="pc-stepper__head">
           <h3>安装插件</h3>
-          <button type="button" className="pc-btn" aria-label="关闭安装向导" onClick={onClose} disabled={busy}>
+          <button type="button" className="pc-btn" aria-label="关闭安装向导" onClick={requestClose} disabled={busy}>
             <X aria-hidden="true" size={13} />
           </button>
         </div>
 
-        <div className="pc-steps" aria-label="安装步骤">
+        <div className="pc-steps" aria-label={`安装步骤，第 ${step+1} 步，共 ${STEPS.length} 步`}>
           {STEPS.map((label, index) => (
-            <span key={label} className={`pc-step-dot${index === step ? " is-active" : ""}${index < step ? " is-done" : ""}`}>
-              {index + 1}. {label}
+            <span key={label} aria-current={step===index ? "step" : undefined} data-passed={index<step ? "" : undefined}
+              className={`pc-step-dot${index === step ? " is-active" : ""}${index < step ? " is-done" : ""}`}>
+              {index + 1} · {label}
             </span>
           ))}
+          {step===2 && riskChoices.length>0 && <span className="permit-count" role="status">
+            已勾选 {riskChoices.filter(Boolean).length} / {riskChoices.length}
+          </span>}
         </div>
 
-        <div className="pc-stepper__body">
+        <div key={step} className="pc-stepper__body" tabIndex={-1} aria-label={STEPS[step]}
+          ref={panel=>{ if(panel && step>0 && panel.closest("dialog[open]") && panel.scrollTop===0 &&
+            panel.dataset.arrived===undefined){panel.dataset.arrived="";panel.focus({preventScroll:true});} }}>
           {/* Step 1: 来源 */}
           {step === 0 && (
             <div className="pc-source-fields">
@@ -141,7 +165,7 @@ export function PluginInstallFlow({ adapter, source, onClose, onInstalled }: Pro
           {step === 1 && preview && (
             <>
               <div className="pc-manifest-block">
-                <h4>{preview.manifest.name}</h4>
+                <h4><HeadingContent>{preview.manifest.name}</HeadingContent></h4>
                 <p>
                   {preview.manifest.description}
                   <br />
@@ -192,7 +216,7 @@ export function PluginInstallFlow({ adapter, source, onClose, onInstalled }: Pro
                 </p>
               </div>
               {needsUnsignedRisk && (
-                <label className="pc-risk-row">
+                <label className="pc-risk-row" data-choice={acceptsUnsigned ? "" : undefined}>
                   <SquishSwitch checked={acceptsUnsigned} onChange={(event) => setAcceptsUnsigned(event.target.checked)} />
                   <span>
                     <ShieldAlert aria-hidden="true" size={13} /> <b>未签名包</b>：无法验证发布者身份，包内容可能被篡改。确认接受安装未签名插件的风险。
@@ -200,7 +224,7 @@ export function PluginInstallFlow({ adapter, source, onClose, onInstalled }: Pro
                 </label>
               )}
               {needsInternetRisk && (
-                <label className="pc-risk-row">
+                <label className="pc-risk-row" data-choice={acceptsInternetScripts ? "" : undefined}>
                   <SquishSwitch checked={acceptsInternetScripts} onChange={(event) => setAcceptsInternetScripts(event.target.checked)} />
                   <span>
                     <Globe aria-hidden="true" size={13} /> <b>构建脚本开放互联网</b>：安装脚本可访问网络并下载二次载荷；宿主密钥与项目目录不进入脚本环境。确认接受。
@@ -216,7 +240,7 @@ export function PluginInstallFlow({ adapter, source, onClose, onInstalled }: Pro
                 </div>
               )}
               {needsSandboxRisk && (
-                <label className="pc-risk-row">
+                <label className="pc-risk-row" data-choice={acceptsWeakSandbox ? "" : undefined}>
                   <SquishSwitch checked={acceptsWeakSandbox} onChange={(event) => setAcceptsWeakSandbox(event.target.checked)} />
                   <span>
                     <Box aria-hidden="true" size={13} /> <b>无强沙箱</b>：当前环境仅提供进程级隔离，非强安全边界。确认在高风险提示后运行该插件。
@@ -247,7 +271,7 @@ export function PluginInstallFlow({ adapter, source, onClose, onInstalled }: Pro
                 <br />
                 强沙箱：{preview.strongSandboxAvailable ? "可用" : "不可用（已确认进程级隔离风险）"}
               </p>
-              <p style={{ marginTop: 8 }}>安装只写入账户插件库；项目启用与 Generation 重建在「项目插件」中单独进行。</p>
+              <p style={{ marginTop: 8 }}>安装后可在账户插件库查看。要在项目中使用，请前往「项目插件」启用并重新加载。</p>
               {error && (
                 <p className="pc-risk-row" role="alert">
                   <AlertTriangle aria-hidden="true" size={14} /> {error}
@@ -284,5 +308,15 @@ export function PluginInstallFlow({ adapter, source, onClose, onInstalled }: Pro
         </div>
       </div>
     </PluginDialog>
+    {closeConfirmation && <PluginDialog label="放弃未完成的插件安装" onClose={() => setCloseConfirmation(false)}>
+      <div className="pc-stepper__panel liquid-material-host"><LiquidMaterialBackdrop />
+        <div className="pc-stepper__head"><h3>有未完成的安装调整</h3></div>
+        <div className="pc-stepper__body"><p>继续编辑保留来源和当前步骤；放弃后关闭向导，已安装的插件仍保留。</p></div>
+        <div className="pc-stepper__foot">
+          <button type="button" className="pc-btn" autoFocus onClick={() => setCloseConfirmation(false)}>继续编辑</button>
+          <button type="button" className="pc-btn pc-btn--primary" onClick={onClose}>放弃调整并关闭</button>
+        </div>
+      </div>
+    </PluginDialog>}</>
   );
 }

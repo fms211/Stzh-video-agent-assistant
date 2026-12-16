@@ -14,6 +14,7 @@ type Props = {
   plan: ResearchPlan;
   updatePlan: (expectedRevision: number, operations: PlanOperation[]) => Promise<ResearchPlan>;
   onDirtyChange: (dirty: boolean) => void;
+  onUnsavedChange?: (dirty: boolean) => void;
   busy: boolean;
 };
 
@@ -23,7 +24,7 @@ const BUDGET_LABELS: Record<ResearchBudget, string> = {
   deep: "深入",
 };
 
-export function ResearchPlanEditor({ plan, updatePlan, busy, onDirtyChange }: Props) {
+export function ResearchPlanEditor({ plan, updatePlan, busy, onDirtyChange, onUnsavedChange }: Props) {
   // 本地编辑缓冲：保存前不触碰 Adapter
   const [localDraft, setLocalDraft] = useState(() => createPlanDraft(plan));
   const draft = reconcilePlanDraft(localDraft, plan);
@@ -39,11 +40,14 @@ export function ResearchPlanEditor({ plan, updatePlan, busy, onDirtyChange }: Pr
   const pendingOps = inspectPlanDraft(draft).pendingCount;
   const remoteChanged = plan.revision > draft.base.revision;
   const approvalBlocked = pendingOps > 0 || draft.base.revision > plan.revision;
+  const unsaved = pendingOps > 0;
 
   useEffect(() => { onDirtyChange(approvalBlocked); }, [approvalBlocked, onDirtyChange]);
+  useEffect(() => { onUnsavedChange?.(unsaved); }, [unsaved, onUnsavedChange]);
 
   function edit(next: ResearchPlanDraft) {
     setLocalDraft(next);
+    onUnsavedChange?.(inspectPlanDraft(next).pendingCount > 0);
     setSaved(false);
     setSaveError("");
   }
@@ -62,7 +66,9 @@ export function ResearchPlanEditor({ plan, updatePlan, busy, onDirtyChange }: Pr
     setSaved(false);
     setSaveError("");
     try {
-      setLocalDraft(await savePlanDraft(draft, updatePlan));
+      const savedDraft = await savePlanDraft(draft, updatePlan);
+      setLocalDraft(savedDraft);
+      onUnsavedChange?.(false);
       setConflictRevision(null);
       setSaved(true);
     } catch (error) {
@@ -84,6 +90,7 @@ export function ResearchPlanEditor({ plan, updatePlan, busy, onDirtyChange }: Pr
         </label>
         <input
           id="rplan-objective"
+          data-unsaved-navigation-focus
           className="rplan-input"
           value={objective}
           disabled={disabled}

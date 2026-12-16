@@ -1,4 +1,5 @@
 "use client";
+import { MaterialSelect } from "@/app/components/MaterialSelect";
 
 // 插件中心 — 项目插件（规划 §8.1 项目插件区 / Task 13）
 // 列表 + 详情双栏语义（窄屏堆叠）；绑定编辑后显示「等待重建 Generation」；
@@ -64,7 +65,7 @@ export function ProjectPlugins({ adapter, projectId, authenticated, onAuthRequir
           config: {},
         });
         await reload();
-        setMessage("已启用并触发 Generation 重建。");
+        setMessage("已启用，正在重新加载插件。");
       } catch (cause) {
         setMessage(cause instanceof Error ? cause.message : "启用失败");
       }
@@ -102,7 +103,7 @@ export function ProjectPlugins({ adapter, projectId, authenticated, onAuthRequir
         acceptedPermissionTier: editing.permissionTier,
       });
       await reload();
-      setMessage("绑定已保存；Generation 正在重建，生效以健康状态为准。");
+      setMessage("绑定已保存。重新加载并通过运行检查后生效。");
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : "保存失败");
     }
@@ -120,7 +121,7 @@ export function ProjectPlugins({ adapter, projectId, authenticated, onAuthRequir
         {bindings.length === 0 && (
           <p className="pc-empty">
             项目「{projectId}」尚未启用任何插件。
-            <span className="pc-empty-next">下一步：从右侧账户插件库选择插件启用。</span>
+            <span className="pc-empty-next">先在账户插件库确认版本，再为项目启用。</span>
           </p>
         )}
 
@@ -134,7 +135,7 @@ export function ProjectPlugins({ adapter, projectId, authenticated, onAuthRequir
                 <b>{pkg?.manifest.name ?? binding.pluginId}</b>
                 <span className="pc-badge">v{binding.version}</span>
                 <span className={`pc-badge ${binding.enabled ? "pc-badge--healthy" : ""}`}>{binding.enabled ? "已启用" : "已禁用"}</span>
-                {isEditing && dirty && <span className="pc-rebuild-hint">等待重建 Generation…</span>}
+                {isEditing && dirty && <span className="pc-rebuild-hint">等待重新加载插件…</span>}
               </div>
               <div className="pc-binding__meta">
                 <span>权限：{binding.permissionTier}</span>
@@ -146,11 +147,11 @@ export function ProjectPlugins({ adapter, projectId, authenticated, onAuthRequir
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <label className="pc-binding__meta" style={{ gap: 8 }}>
                     版本
-                    <select
+                    <MaterialSelect
                       value={editing.version}
                       aria-label={`选择 ${binding.pluginId} 版本`}
-                      onChange={(event) => {
-                        setEditing({ ...editing, version: event.target.value });
+                      onValueChange={selectedValue => {
+                        setEditing({ ...editing, version: selectedValue });
                         setDirty(true);
                       }}
                     >
@@ -159,7 +160,7 @@ export function ProjectPlugins({ adapter, projectId, authenticated, onAuthRequir
                           v{option.version}
                         </option>
                       ))}
-                    </select>
+                    </MaterialSelect>
                   </label>
                   <PluginPermissionPicker
                     requestedPermissionTier={pkg.manifest.requestedPermissionTier}

@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Loader2, AlertCircle, Circle, ChevronDown } from "lucide-react";
+import { elapsedLabel } from "@/app/lib/step-history";
+import { Check, AlertCircle, Circle, ChevronDown } from "lucide-react";
+import { DialogueLatticeLoader } from "../DialogueLatticeLoader";
 import MarkdownRenderer from "../MarkdownRenderer";
 import { normalizeReferenceNotes } from "@/app/lib/reference-retrieval";
 
@@ -9,6 +11,7 @@ type Props = {
   workflowName: string;
   workflowIcon: string;
   stepName?: string;
+  elapsedMs?: number;
   stepIndex: number;
   totalSteps: number;
   content: string;
@@ -20,12 +23,13 @@ type Props = {
 
 export default function WorkflowStepCard({
   workflowName, workflowIcon, stepName, stepIndex, totalSteps,
-  content, isRunning, isDone, isError, referenceNotes,
+  content, isRunning, isDone, isError, referenceNotes, elapsedMs,
 }: Props) {
   const [collapsed, setCollapsed] = useState(false);
-  const StatusIcon = isDone ? Check : isRunning ? Loader2 : isError ? AlertCircle : Circle;
+  const StatusIcon = isDone ? Check : isError ? AlertCircle : Circle;
   const statusClass = isDone ? "done" : isRunning ? "running" : isError ? "error" : "pending";
   const notes = normalizeReferenceNotes(referenceNotes);
+  const displayedStep = Math.min(stepIndex + 1, totalSteps);
 
   return (
     <div className={`wf-card ${statusClass}`}>
@@ -38,16 +42,20 @@ export default function WorkflowStepCard({
       >
         <span className="wf-card-icon">{workflowIcon}</span>
         <span className="wf-card-name">{workflowName}</span>
-        {stepName && (
+        {(stepName || isRunning) && (
           <span className="wf-card-step">
-            <StatusIcon size={11} className={isRunning ? "wf-spin" : ""} />
-            {stepName} ({stepIndex + 1}/{totalSteps})
+            {!isRunning && <StatusIcon size={11} aria-hidden="true" />}
+            {!isRunning && <>{stepName} ({displayedStep}/{totalSteps})</>}
           </span>
+        )}
+        {elapsedMs !== undefined && (isDone || isError) && (
+          <span className="wf-card-time" title="本次步骤从检索到收到回复的耗时">{elapsedLabel(elapsedMs)}</span>
         )}
         {isDone && content && (
           <ChevronDown size={12} className={`wf-card-chevron ${collapsed ? "collapsed" : ""}`} />
         )}
       </button>
+      {isRunning && <div className="wf-card-content"><DialogueLatticeLoader label={`${stepName || "正在准备工作流"}（${displayedStep}/${totalSteps}）`} /></div>}
       {!!notes.length && <div className="wf-card-references" role="status" aria-label="本步骤资料状态">
         <span>资料状态</span>
         <ul>{notes.map(note => <li key={note}>{note}</li>)}</ul>
@@ -90,6 +98,8 @@ export default function WorkflowStepCard({
         .wf-card-icon { font-size: var(--text-body-size); line-height: var(--text-body-line); }
         .wf-card-name { font-family: var(--font-ui); color: var(--foreground); font-size: var(--text-caption-size); min-width:0; overflow-wrap:anywhere; line-height: var(--text-caption-line); }
         .wf-card-step { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: var(--text-caption-size); min-width:0; overflow-wrap:anywhere; line-height: var(--text-caption-line); }
+        .wf-card-time { font: inherit; font-variant-numeric: tabular-nums; color: var(--text-muted); flex-shrink: 0; }
+        .wf-card-header { flex-wrap: wrap; }
         .wf-card-step svg, .wf-card-icon { flex-shrink:0; }
         .wf-card-references { padding:10px 12px; font-size: var(--text-caption-size); line-height: var(--text-caption-line); color:var(--foreground); background:color-mix(in srgb, var(--glow-warm) 7%, var(--space-surface)); overflow-wrap:anywhere; }
         .wf-card-references > span { font-weight: var(--weight-semibold); }

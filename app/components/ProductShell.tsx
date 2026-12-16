@@ -1,17 +1,21 @@
 "use client";
 
-import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
+import { LayoutGroup, MotionConfig, motion } from "motion/react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { VisualProvider } from "@/app/visuals/StarSurface";
+import { InteractionFeedback } from "@/app/visuals/InteractionFeedback";
+import { LightInteraction } from "@/app/visuals/LightInteraction";
+import { EntryExperience } from "@/app/visuals/EntryExperience";
 import type { AccessMode, EntryPhase } from "@/app/lib/entry-flow";
 import type { WallpaperAppearance, WallpaperAsset } from "@/app/lib/appearance-types";
 import type { GalaxySettings } from "@/app/lib/galaxy-settings";
 import { WallpaperLayer } from "./WallpaperLayer";
 import { clampOklchTint } from "@/app/lib/color-utils";
 import dynamic from "next/dynamic";
-import StarfieldBackground from "./StarfieldBackground";
 import OrbitRings from "./OrbitRings";
 import NavigationBar, { type WorkspacePage } from "./NavigationBar";
 
+const StarfieldBackground = dynamic(() => import("./StarfieldBackground"), { ssr: false });
 const GalaxyBackground = dynamic(() => import("./GalaxyBackground"), { ssr: false });
 
 type Props = {
@@ -21,6 +25,7 @@ type Props = {
   page: WorkspacePage;
   onPageChange: (page: WorkspacePage) => void;
   onAuthOpen?: () => void;
+  onIntro: () => void;
   reducedMotion?: boolean;
   particleEffects?: boolean;
   galaxySettings?: GalaxySettings;
@@ -42,6 +47,7 @@ export default function ProductShell({
   page,
   onPageChange,
   onAuthOpen,
+  onIntro,
   reducedMotion = false,
   particleEffects = true,
   galaxySettings,
@@ -67,6 +73,14 @@ export default function ProductShell({
     }
   };
 
+  useEffect(()=>{
+    const root=document.documentElement;
+    const tintStrength=wallpaperAppearance?.smartTintEnabled && wallpaperAsset
+      ? wallpaperAppearance.smartTintStrength : 0;
+    root.style.setProperty("--liquid-wall-tint",tintStrength*100+"%");
+    return ()=>{root.style.removeProperty("--liquid-wall-tint");};
+  },[wallpaperAppearance?.smartTintEnabled,wallpaperAppearance?.smartTintStrength,wallpaperAsset]);
+
   // 幻变触发：非 workspace → workspace 边沿自增一次，驱动背景尘埃→星环
   const [morphKey, setMorphKey] = useState(0);
   const prevPhase = useRef(phase);
@@ -80,6 +94,7 @@ export default function ProductShell({
       reducedMotion={reducedMotion ? "always" : "user"}
       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
     >
+      <VisualProvider particles={particleEffects} reduced={reducedMotion} resetKey={resetKey}>
       <LayoutGroup id="tszh-product-shell">
         <div className="product-shell" data-entry-phase={phase} data-access-mode={accessMode || "none"}>
           {/* 壁纸层：主题色之上、星尘/轨道之下（规划 §2.1 分层顺序） */}
@@ -108,35 +123,38 @@ export default function ProductShell({
                   <StarfieldBackground phase={phase} morphKey={morphKey} thinkingMode={thinkingMode} densityFactor={videoWallpaperActive ? 0.6 : 1} />
                 )}
               </div>
-              <OrbitRings phase={phase} morphKey={morphKey} resetKey={resetKey} burstKey={burstKey} reducedMotion={reducedMotion} />
+              {workspaceActive && (
+                <div className="product-shell__orbits">
+                  <OrbitRings phase={phase} morphKey={morphKey} resetKey={resetKey} burstKey={burstKey} reducedMotion={reducedMotion} />
+                </div>
+              )}
             </div>
           )}
 
-          <NavigationBar
+          <LightInteraction page={workspaceActive ? page : phase} />
+          {workspaceActive && <InteractionFeedback />}
+          {workspaceActive && <NavigationBar
             onOpenTask={onOpenTask}
             page={page}
             onPageChange={onPageChange}
             locked={!workspaceActive}
             accessMode={accessMode}
-            showBrandCore={phase !== "splash"}
+            showBrandCore
             onAuthOpen={onAuthOpen}
             reducedMotion={reducedMotion}
-          />
-
-          <AnimatePresence mode="sync" initial={false}>
-            <motion.main
-              key={phase}
-              className="product-shell__content"
-              initial={{ opacity: 0, y: reducedMotion ? 0 : 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: reducedMotion ? 0 : -4 }}
-              transition={{ duration: reducedMotion ? 0.08 : 0.18 }}
-            >
-              {children}
-            </motion.main>
-          </AnimatePresence>
+          />}
+          {workspaceActive ? (
+            <motion.main className="product-shell__content"
+              initial={{ opacity: reducedMotion ? 1 : .65 }} animate={{ opacity: 1 }}
+              transition={{ duration: reducedMotion ? 0 : .18 }}>{children}</motion.main>
+          ) : (
+            <main className="product-shell__content">
+              <EntryExperience splash={phase==="splash"} onIntro={onIntro}>{children}</EntryExperience>
+            </main>
+          )}
         </div>
       </LayoutGroup>
+      </VisualProvider>
     </MotionConfig>
   );
 }

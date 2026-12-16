@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>字体A/B · Stzh Web隔离预览</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0e1420;color:#e1e5ee;font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif}body{display:flex;flex-direction:column}.preview-bar{flex:none;padding:10px 16px;background:#18202e;border-bottom:1px solid #354052;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.preview-bar strong{font-weight:600}.preview-controls{display:flex;flex-wrap:wrap;gap:6px}button{border:1px solid #455166;border-radius:12px;min-height:40px;padding:8px 12px;background:#202c3f;color:inherit;cursor:pointer;font:inherit}button[aria-pressed=true]{background:#3a4c65;border-color:#cbd8ef}button:focus-visible{outline:2px solid #e8bd71;outline-offset:2px}.preview-status{margin:0;color:#bbc9db;font-size:13px}.preview-status[data-error=true]{color:#ffb4ac}.preview-note{font-size:12px;color:#aebed2;margin:0}iframe{display:block;flex:1;min-height:0;width:100%;border:0}.preview-info{display:flex;flex-direction:column;gap:2px;min-width:230px;flex:1}@media(max-width:600px){.preview-bar{padding:8px 10px;gap:8px}button{min-height:44px;padding:7px 10px}.preview-info{min-width:0;width:100%}}
+</style></head><body>
+<header class="preview-bar" aria-label="字体对照控制栏">
+ <strong>字体设置隔离验收</strong>
+ <div class="preview-controls"><button type="button" data-page="settings">打开字体设置</button></div>
+ <div class="preview-controls" aria-label="比较页面">
+  <button type="button" data-page="dialogue">长问答</button><button type="button" data-page="history">创作记录</button><button type="button" data-page="models">模型与菜单</button><button type="button" data-page="gallery">画廊</button>
+ </div>
+ <div class="preview-info"><p role="status" class="preview-status">预览准备中</p><p class="preview-note">个性化 → 字体与排版 · 6种＋本机字体 · 合成数据，无模型或媒体调用</p></div>
+</header>
+<iframe id="workspace" title="实际Web工作区字体对照" src="/__font-preview/workspace"></iframe>
+<script>
+const frame=document.getElementById('workspace'),status=document.querySelector('.preview-status');
+let requestId=0;
+function send(message){frame.contentWindow.postMessage({...message,type:'stzh-font-preview',requestId:++requestId},location.origin)}
+document.querySelectorAll('[data-page]').forEach(button=>button.addEventListener('click',()=>send({page:button.dataset.page})));
+window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==frame.contentWindow||event.data?.type!=='stzh-font-preview-status')return;const data=event.data;status.textContent=data.message;status.dataset.error=String(Boolean(data.error));if(data.activeFont)document.querySelectorAll('[data-font]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.font===data.activeFont)))});
+</script></body></html>

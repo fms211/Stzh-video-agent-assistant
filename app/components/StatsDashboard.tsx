@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { getGenerationStats } from "@/app/lib/tracker";
 import { useAuth } from "./AuthProvider";
-import { getTasks } from "@/app/lib/auth";
+import { getToken, type LinkedTask } from "@/app/lib/auth";
+import { currentDataOwner, ownerScope } from "@/app/lib/data-owner";
+import { captureCreativeApi } from "@/app/lib/creative-agent-api";
 import { loadGenerationRecords, summarizeGenerations } from "@/app/lib/generation-statistics";
 import ActivityCalendar from "./ActivityCalendar";
 import { PluginSlot } from "./plugin-slots/PluginSlot";
@@ -16,13 +18,57 @@ const PERIODS: { key: Period; label: string }[] = [
   { key: "month", label: "每月" },
 ];
 
+function FrequencyChart({ labels, dates, values, title }: {
+  labels: string[]; dates: string[]; values: Record<string, number>; title: string;
+}) {
+  const [active, setActive] = useState<number | null>(null);
+  const [cursor, setCursor] = useState(0);
+  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+  const peak = Math.max(1, ...dates.map(date=>values[date] || 0));
+  const top = Math.ceil(peak/4)*4;
+  return <div className="frequency-plot" role="group" aria-label={title}>
+    <div className="frequency-plot__grid" aria-hidden="true">
+      {[4,3,2,1,0].map(n=><span key={n}>{top*n/4}</span>)}
+    </div>
+    <div className="frequency-plot__bars">{dates.map((date,i)=>{
+      const count=values[date] || 0;
+      return <button type="button" key={date} ref={node=>{buttons.current[i]=node;}}
+        tabIndex={i===Math.min(cursor,dates.length-1)?0:-1}
+        className={count===peak?"peak":count?"":"zero"}
+        style={{"--size":count*100/top+"%","--stagger":"0ms"} as CSSProperties}
+        aria-label={date+"，成功任务 "+count+" 个"}
+        onPointerEnter={()=>setActive(i)} onPointerLeave={event=>{if(!event.currentTarget.matches(":focus-visible"))setActive(null);}}
+        onFocus={()=>{setCursor(i);setActive(i);}} onBlur={()=>setActive(null)} onClick={()=>setActive(i)}
+        onKeyDown={event=>{
+          if(event.key==="Escape"){setActive(null);return;}
+          const next:Record<string,number>={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:dates.length-1};
+          if(next[event.key]===undefined)return;
+          event.preventDefault();
+          buttons.current[next[event.key]]?.focus();
+        }}>
+        <b>{count}</b><span>{labels[i] || date}</span>
+      </button>;
+    })}</div>
+    <output className="frequency-plot__point" hidden={active===null}>
+      {active!==null && dates[active] ? dates[active]+" · "+(values[dates[active]] || 0)+" 个成功任务":""}
+    </output>
+  </div>;
+}
+
+function readStatsScope() {
+  if (typeof window === "undefined") return null;
+  try { return { owner: ownerScope(currentDataOwner(localStorage)), token: getToken() }; }
+  catch { return null; }
+}
+
 export default function StatsDashboard() {
   const { user, loading } = useAuth();
   if (loading) return <p role="status">正在确认统计账户…</p>;
-  return <StatsDashboardView key={user?.id ?? "guest"} authenticated={Boolean(user)} />;
+  const owner = user ? `user:${user.id}` : "guest";
+  return <StatsDashboardView key={owner} authenticated={Boolean(user)} owner={owner} />;
 }
 
-function StatsDashboardView({ authenticated }: { authenticated: boolean }) {
+function StatsDashboardView({ authenticated, owner }: { authenticated: boolean; owner: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [period, setPeriod] = useState<Period>("day");
   const [page, setPage] = useState(0); // 0=生成频率, 1=活动日历
@@ -33,22 +79,46 @@ function StatsDashboardView({ authenticated }: { authenticated: boolean }) {
   const [themeKey, setThemeKey] = useState(0);
 
   useEffect(() => {
-    let current = true;
+    let active = true;
+    const scope = readStatsScope();
+    const current = () => {
+      const live = readStatsScope();
+      return active && scope?.owner === owner && live?.owner === owner && live?.token === scope?.token;
+    };
     setPending(true);
     setError("");
-    const read = authenticated
-      ? loadGenerationRecords(cursor => getTasks({ status: "completed", limit: 100, cursor }), () => current).then(records => summarizeGenerations(records))
-      : Promise.resolve(getGenerationStats());
-    read.then(value => { if (current) setStats(value); })
-      .catch(error => { if (current) setError(error instanceof Error ? error.message : "统计读取失败，请重试"); })
-      .finally(() => { if (current) setPending(false); });
-    return () => { current = false; };
-  }, [authenticated, revision]);
+    const read = Promise.resolve().then(async () => {
+      if (!current()) return null;
+      if (!authenticated) return getGenerationStats();
+      // Capture once for every page: later pages cannot acquire another account's token.
+      const request = captureCreativeApi();
+      const records = await loadGenerationRecords(cursor => {
+        const params = new URLSearchParams({ status: "completed", limit: "100" });
+        if (cursor) params.set("cursor", cursor);
+        return request<{ tasks: LinkedTask[]; nextCursor: string | null }>(`/api/tasks?${params}`);
+      }, current);
+      return summarizeGenerations(records);
+    });
+    read.then(value => { if (value && current()) setStats(value); })
+      .catch(cause => {
+        if (!current()) return;
+        const message = cause instanceof Error ? cause.message.trim() : "";
+        setError(/^(Failed to fetch|NetworkError when attempting to fetch resource\.?|Load failed|Network request failed)$/i.test(message)
+          ? "统计读取失败，请检查网络后重试"
+          : message || "统计读取失败，请重试");
+      })
+      .finally(() => { if (current()) setPending(false); });
+    return () => { active = false; };
+  }, [authenticated, owner, revision]);
 
   useEffect(() => {
     const refresh = () => setRevision(value => value + 1);
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    window.addEventListener("tszh_data_owner_changed", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("tszh_data_owner_changed", refresh);
+    };
   }, []);
 
   const colorsRef = useRef({ warm: "#e89840", warmSoft: "#f8c878", cool: "#6088d8", aurora: "#9880d0", bg: "#0a1228", fg: "#d8dce8", muted: "#8890a8" });
@@ -77,9 +147,9 @@ function StatsDashboardView({ authenticated }: { authenticated: boolean }) {
 
   // Canvas 生成频率图表
   useEffect(() => {
-    if (page !== 0 || !stats) return;
+    if (page !== 0 || !stats || readStatsScope()?.owner !== owner) return;
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || getComputedStyle(canvas).display==="none") return;
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
     const draw = (contentWidth = canvas.getBoundingClientRect().width) => {
@@ -185,8 +255,16 @@ function StatsDashboardView({ authenticated }: { authenticated: boolean }) {
     });
     resize.observe(canvas.parentElement!);
     return () => resize.disconnect();
-  }, [period, stats, page, themeKey]);
+  }, [period, stats, page, themeKey, owner]);
 
+  const liveScope = readStatsScope();
+  if (!liveScope) return <p role="alert">统计账户存储暂不可用，请恢复浏览器存储后重新打开。</p>;
+  if (liveScope.owner !== owner) return <p role="status">正在切换统计账户…</p>;
+
+  const chart = stats && (period==="day"
+    ? {dates:stats.dayKeys, labels:stats.dayLabels, values:stats.daily}
+    : period==="week" ? {dates:stats.weekKeys, labels:stats.weekLabels, values:stats.weekly}
+    : {dates:stats.monthKeys, labels:stats.monthLabels, values:stats.monthly});
   const genTotal = stats?.total ?? "—";
   const videoTotal = stats?.videoCount ?? "—";
   const imageTotal = stats?.imageCount ?? "—";
@@ -198,34 +276,34 @@ function StatsDashboardView({ authenticated }: { authenticated: boolean }) {
       {/* 头部 */}
       <div className="stats-header">
         <div>
-          <h2 className="stats-title page-title">工作统计</h2>
+          <h2 className="stats-title page-title"><span className="page-title__shiny">工作统计</span></h2>
           <p className="stats-sub">
-            {authenticated ? "账户内成功媒体任务 · 按本机时区统计" : "本机最近 500 条生成记录"}
+            {authenticated ? "按本机时间统计已完成的图片和视频任务。" : "本机最近 500 条生成记录"}
           </p>
         </div>
-        <div className="stats-total-group">
+        <div className="stats-total-group" aria-live="polite" aria-atomic="true">
           <div className="stats-total pixel-corners">
             <span className="stats-total-num" style={{ fontFeatureSettings: '"tnum"', fontVariantNumeric: 'tabular-nums' }}>{genTotal}</span>
             <span className="stats-total-label">成功任务</span>
           </div>
           <div className="stats-total stats-total-sub pixel-corners">
             <span className="stats-total-num-sm" style={{ color: "var(--glow-warm)", fontFeatureSettings: '"tnum"', fontVariantNumeric: 'tabular-nums' }}>{videoTotal}</span>
-            <span className="stats-total-label">含视频</span>
+            <span className="stats-total-label">视频任务</span>
           </div>
           <div className="stats-total stats-total-sub pixel-corners">
             <span className="stats-total-num-sm" style={{ color: "var(--glow-cool)", fontFeatureSettings: '"tnum"', fontVariantNumeric: 'tabular-nums' }}>{imageTotal}</span>
-            <span className="stats-total-label">仅图片</span>
+            <span className="stats-total-label">图片任务</span>
           </div>
         </div>
       </div>
 
       <div className="stats-toolbar">
-        <p className="stats-sub">每个任务计一次；含视频与图片的任务归入视频。文本任务不计入。</p>
+        <p className="stats-sub">同一任务只计一次，同时生成图片和视频时计入视频。</p>
         <button type="button" className="stats-tab" disabled={pending} onClick={() => setRevision(value => value + 1)}>{pending ? "正在读取…" : "刷新统计"}</button>
       </div>
       {error && <p role="alert">{error}{stats ? "（保留上次读取的统计）" : ""}</p>}
       {!stats && !error && <p role="status">正在读取生成记录…</p>}
-      {stats?.total === 0 && <p role="status">暂无成功的媒体任务。已有任务完成并返回图片或视频后，将显示在这里。</p>}
+      {stats?.total === 0 && !pending && !error && <p role="status">暂无成功的媒体任务。已有任务完成并返回图片或视频后，将显示在这里。</p>}
 
       {stats && <>
       {/* 内容区域（带翻页箭头） */}
@@ -252,6 +330,7 @@ function StatsDashboardView({ authenticated }: { authenticated: boolean }) {
 
               {/* 生成频率图表 */}
               <div className="stats-chart-wrap edge-glow edge-glow-subtle">
+                {chart && <FrequencyChart key={period} {...chart} title={PERIODS.find(p=>p.key===period)!.label+"成功媒体任务趋势"} />}
                 <canvas ref={canvasRef} role="img" aria-label={`${PERIODS.find(item => item.key === period)?.label}成功媒体任务趋势`} />
                 <table className="sr-only"><caption>成功媒体任务趋势明细</caption><thead><tr><th>日期</th><th>成功任务数</th></tr></thead><tbody>{(period === "day" ? stats.dayKeys : period === "week" ? stats.weekKeys : stats.monthKeys).map(key => <tr key={key}><th>{key}</th><td>{(period === "day" ? stats.daily : period === "week" ? stats.weekly : stats.monthly)[key] || 0}</td></tr>)}</tbody></table>
               </div>
@@ -268,7 +347,7 @@ function StatsDashboardView({ authenticated }: { authenticated: boolean }) {
                   <span className="stats-insight-val">
                     {stats.total > 0 ? (stats.total / Math.max(1, Object.keys(stats.daily).length)).toFixed(1) : "0"}
                   </span>
-                  <span className="stats-insight-label">活跃日均成功任务</span>
+                  <span className="stats-insight-label">创作日均任务</span>
                 </div>
                 <div className="stats-insight">
                   <span className="stats-insight-val">
@@ -276,7 +355,7 @@ function StatsDashboardView({ authenticated }: { authenticated: boolean }) {
                       ? Math.max(...Object.values(stats.weekly))
                       : "0"}
                   </span>
-                  <span className="stats-insight-label">周最高</span>
+                  <span className="stats-insight-label">单周最高</span>
                 </div>
               </div>
             </>

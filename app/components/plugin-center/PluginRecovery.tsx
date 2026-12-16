@@ -66,7 +66,7 @@ export function PluginRecovery({ adapter, projectId }: Props) {
       setMessage("已退出安全模式并回滚到健康快照。");
     } else {
       await adapter.restartGeneration(projectId);
-      setMessage("已退出安全模式并重建 Generation。");
+      setMessage("已退出安全模式并重新加载插件。");
     }
     setTimeout(() => void reload(), 250);
   }, [adapter, projectId, generation, reload]);
@@ -151,7 +151,7 @@ export function PluginRecovery({ adapter, projectId }: Props) {
 
         <h4 style={{ marginTop: 12 }}>疑似插件</h4>
         {suspected.length === 0 ? (
-          <p className="pc-empty">无疑似插件。</p>
+          <p className="pc-empty">未发现需要排查的插件。</p>
         ) : (
           suspected.map((pluginId) => (
             <div key={pluginId} className="pc-quarantine-row">
@@ -175,7 +175,7 @@ export function PluginRecovery({ adapter, projectId }: Props) {
 
       {/* 健康快照 + 诊断日志 */}
       <section className="pc-card pc-recovery__block">
-        <h4>健康快照（last-known-good 与历史）</h4>
+        <h4>可用于恢复的版本</h4>
         {generation?.lastKnownGoodId && (
           <div className="pc-quarantine-row">
             <History aria-hidden="true" size={13} />
@@ -196,7 +196,7 @@ export function PluginRecovery({ adapter, projectId }: Props) {
           </div>
         ))}
 
-        <h4 style={{ marginTop: 12 }}>诊断日志（项目事件，最新 200 条）</h4>
+        <h4 style={{ marginTop: 12 }}>最近的项目事件（最多 30 条）</h4>
         <ul className="pc-log-list" aria-label="项目事件日志">
           {events.slice(-30).reverse().map((event) => (
             <li key={event.seq}>
@@ -204,7 +204,7 @@ export function PluginRecovery({ adapter, projectId }: Props) {
               {event.payload.pluginId ? String(event.payload.pluginId) : ""}
             </li>
           ))}
-          {events.length === 0 && <li>暂无项目事件。</li>}
+          {events.length === 0 && <li>还没有项目事件。</li>}
         </ul>
       </section>
 
@@ -217,7 +217,7 @@ export function PluginRecovery({ adapter, projectId }: Props) {
           </p>
         )}
         {quarantine.length === 0 ? (
-          <p className="pc-empty">隔离区为空。卸载未引用的插件版本后，其配置与项目数据会进入此处。</p>
+          <p className="pc-empty">暂无隔离数据。卸载插件后，相关配置和项目数据会在这里保留 30 天。</p>
         ) : (
           quarantine.map((entry) => (
             <div key={entry.quarantineId} className="pc-quarantine-row">

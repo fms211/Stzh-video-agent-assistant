@@ -31,6 +31,25 @@ async function waitFor(runtime, userId, id, status) {
   throw new Error(`run did not reach ${status}`);
 }
 
+test("shared RAG labels stay distinct from project knowledge in saved sources and artifact references",async(t)=>{
+  const {runtime}=setup(t,{tools:{rag_search:async()=>({sources:[
+    {title:"共享资料",excerpt:"curated shared index",knowledgeScope:"shared"},
+    {title:"项目资料",excerpt:"owned project reference"},
+  ]})}});
+  const created=runtime.createRun(1,{styleName:"包豪斯",useCase:"文字片头"});
+  const plan=runtime.updatePlan(1,created.runId,1,[{type:"set_optional_enabled",stepId:"rag",enabled:true}]);
+  await runtime.act(1,created.runId,{type:"approve_plan",expectedRevision:plan.revision});
+  const run=await waitFor(runtime,1,created.runId,"completed");
+  assert.equal(run.sources.find(s=>s.title==="共享资料").trust,"shared_knowledge");
+  assert.equal(run.sources.find(s=>s.title==="项目资料").trust,"project_knowledge");
+  assert.equal(run.sources.find(s=>s.sourceType==="web").trust,"untrusted");
+  for(const artifact of run.artifacts){
+    const references=artifact.evidence.references;
+    assert.equal(references.find(s=>s.title==="共享资料").trust,"shared_knowledge");
+    assert.equal(references.find(s=>s.title==="项目资料").trust,"project_knowledge");
+  }
+});
+
 test("research requires plan approval, executes injected tools, persists sources and three model artifacts",async(t)=>{
   const {runtime,calls,db}=setup(t);
   const run=runtime.createRun(1,{styleName:"工业风",useCase:"产品短片",providerId:null,projectId:null});

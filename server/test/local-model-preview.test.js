@@ -15,6 +15,18 @@ test.afterEach(()=>{
 });
 const textPayload=()=>({model:"mimo-v2.6-flash",thinking:{type:"disabled"},max_completion_tokens:128,messages:[{role:"user",content:"Synthetic text"}]});
 
+test("explicit Pro channel accepts only Pro while default channel stays Flash",async()=>{
+  let calls=0;
+  const native=async()=>{calls++;return Response.json({choices:[{message:{content:"fixture"}}]});};
+  const pro=createLocalModelPreviewFetch(native,{resolveHost,model:"mimo-v2.6-pro"});
+  await pro.fetch(endpoint+"/chat/completions",{method:"POST",body:JSON.stringify({...textPayload(),model:"mimo-v2.6-pro"})});
+  await assert.rejects(()=>pro.fetch(endpoint+"/chat/completions",{method:"POST",body:JSON.stringify(textPayload())}),{code:"PREVIEW_PROVIDER_BLOCKED"});
+  const standard=createLocalModelPreviewFetch(native,{resolveHost});
+  await assert.rejects(()=>standard.fetch(endpoint+"/chat/completions",{method:"POST",body:JSON.stringify({...textPayload(),model:"mimo-v2.6-pro"})}),{code:"PREVIEW_PROVIDER_BLOCKED"});
+  assert.equal(calls,1);
+  assert.throws(()=>createLocalModelPreviewFetch(native,{model:"other-model"}));
+});
+
 test("preview reads the official model list through a pinned gateway without generating text",async()=>{
   let calls=0;
   const network=createLocalModelPreviewFetch(async(url,options)=>{

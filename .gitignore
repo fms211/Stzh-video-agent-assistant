@@ -117,7 +117,14 @@ OPC工作区.png
 # build / export artifacts (not project source)
 /build/
 /output/
+/public/fonts/typography/
 /design-assets/
 /.playwright-cli/
 /electron-builder/
 /stitch_素材.zip
+
+# Local workspace state and unedited review captures
+/.codex/
+/设计灵感/
+/docs/research/task*-screenshots/
+/server/native/**/*.node

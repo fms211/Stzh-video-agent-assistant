@@ -5,10 +5,17 @@
   --font-code: var(--font-geist-mono), "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --font-sans: var(--font-ui);
   --font-mono: var(--font-code);
-  --text-caption-size: .75rem;
-  --text-caption-line: 1.125rem;
-  --text-label-size: .8125rem;
-  --text-label-line: 1.3125rem;
+  --font-heading: var(--font-ui);
+  --font-prose: var(--font-ui);
+  --ui-font-axes: normal;
+  --heading-font-axes: normal;
+  --prose-font-axes: normal;
+  --heading-font-weight: 600;
+  --prose-emphasis-weight: 600;
+  --text-caption-size: .8125rem;
+  --text-caption-line: 1.25rem;
+  --text-label-size: .875rem;
+  --text-label-line: 1.375rem;
   --text-body-size: .875rem;
   --text-body-line: 1.375rem;
   --text-subheading-size: 1rem;
@@ -101,3 +108,74 @@ body :is(.msg-agent, .studio-message, .research-workbench, .studio-memory-dialog
 body :is(.msg-agent, .studio-message) :is(h1, h2, h3, h4) { font-family: var(--font-ui); font-weight: var(--weight-semibold); }
 body :is(.msg-agent, .studio-message) :is(p, li) { max-width: 75ch; }
 body :is(.msg-agent, .studio-message) pre { max-width: 100%; overflow-x: auto; }
+
+/* Role fonts include portalled UI. Pixel/display and code families stay intact. */
+body :is(h1,h2,h3,h4,h5,h6) { font-family:var(--font-heading); font-weight:var(--heading-font-weight); }
+.product-shell :is(.gallery-card-title,.task-card__title,.rrun-title,.pc-discover-card__title,.pc-library-card__title) { font-family:var(--font-heading); }
+html[data-typography-managed] body :is(button,input,textarea,select,label,summary,p,li,span,dt,dd,th,td,output) { font-variation-settings: var(--ui-font-axes) !important; }
+.product-shell :is(.page-title,.model-center__hero h1,.center-card h2,.center-card h3,.studio-assistant__header h2,.coze-dialogue-intro h2),
+body :is(.cws-studio__header,.studio-memory-head,.research-history-header,.typography-settings) :is(h2,h3,h4),
+body :is(.msg-agent,.studio-message-content) :is(h1,h2,h3,h4,h5,h6) { font-family:var(--font-heading); font-variation-settings:var(--heading-font-axes) !important; }
+html[data-typography-managed] :is(.page-title,.coze-dialogue-intro h2,.msg-agent h1,.msg-agent h2,.msg-agent h3,.msg-agent h4,.msg-agent h5,.msg-agent h6) :is(span,strong,em,a) { font-family:inherit; font-variation-settings:var(--heading-font-axes) !important; }
+body .product-shell :is(.msg-user,.studio-message--user,.msg-agent p,.msg-agent li,.msg-agent td,.msg-agent th,.msg-agent blockquote,.studio-message-content p,.studio-message-content li,.studio-message-content td,.studio-message-content th,.chat-input-textarea,textarea[aria-label="创意助手输入"],textarea[aria-label="多角色协作任务"]) {
+  font-family:var(--font-prose);font-size:1rem;line-height:1.625rem;font-variation-settings:var(--prose-font-axes) !important;
+}
+html[data-typography-managed] :is(.msg-agent,.studio-message-content) :is(p,li,td,th,blockquote) :is(span,a,strong,em) { font-family:inherit;font-variation-settings:var(--prose-font-axes) !important; }
+body .product-shell :is(.msg-agent,.studio-message-content) p { margin-block:0 .75rem;max-width:68ch; }
+body .product-shell :is(.msg-agent,.studio-message-content) :is(pre,code,kbd,samp),
+html[data-typography-managed] :is(pre,code,kbd,samp) { font-family:var(--font-code) !important;font-variation-settings:normal !important;font-weight:400; }
+html[data-typography-managed] body { font-synthesis:none;font-variation-settings:var(--ui-font-axes); }
+.product-shell :is(.nav-tab-label) { white-space:nowrap;word-break:keep-all; }
+.product-shell .nav-tab { padding-inline:12px; }
+.product-shell .model-center__hero>div { min-width:0;flex:1; }
+.product-shell .model-center__hero h1 { margin-block:0 .5rem;letter-spacing:normal; }
+.product-shell .model-center__hero { margin-bottom:1rem; }
+.product-shell .center-card>header { flex-wrap:wrap;gap:12px; }
+.product-shell .center-card>header>:last-child { flex-shrink:0;white-space:nowrap; }
+body .product-shell :is(.task-card__meta,.task-detail__head,.collab-history small) { font-family:var(--font-ui); }
+
+.typography-settings { display:grid;gap:16px;min-width:0; }
+.typography-settings h3 { margin:0;font-size:1.25rem;line-height:1.75rem; }
+.typography-settings>p,.typography-settings small { margin:0;color:var(--text-muted);line-height:1.5; }
+.typography-presets,.typography-actions,.typography-local-tools { display:flex;gap:8px;flex-wrap:wrap;align-items:center; }
+.typography-settings button { min-height:44px;padding:8px 12px;border:1px solid var(--border-subtle);border-radius:var(--shape-control);color:var(--foreground);background:var(--space-surface);font:inherit;cursor:pointer; }
+.typography-settings button:disabled { opacity:.5;cursor:not-allowed; }
+.typography-settings button:focus-visible { outline:2px solid var(--glow-warm);outline-offset:2px; }
+.typography-role { display:grid;gap:8px;min-width:0; }
+.typography-role>label { font-weight:500; }
+.typography-local-tools label { flex:1;min-width:min(220px,100%);display:grid;gap:6px; }
+.typography-local-tools input { width:100%;min-height:44px;padding:8px 12px;background:var(--space-surface);color:var(--foreground);border:1px solid var(--border-subtle);border-radius:var(--shape-control); }
+.typography-sample { padding:16px;border:1px solid var(--border-subtle);border-radius:var(--shape-card);background:var(--space-surface);min-width:0; }
+.typography-sample h4 { font:600 1.25rem/1.75rem var(--font-heading);font-variation-settings:var(--heading-font-axes) !important;margin:0 0 8px; }
+.typography-sample p { font:400 1rem/1.625rem var(--font-prose);font-variation-settings:var(--prose-font-axes) !important;margin:0 0 12px;overflow-wrap:anywhere; }
+body .typography-settings .typography-sample h4 { font-family:var(--font-heading) !important; font-weight:var(--heading-font-weight); font-variation-settings:var(--heading-font-axes) !important; }
+body .typography-settings .typography-sample p { font-family:var(--font-prose) !important; font-variation-settings:var(--prose-font-axes) !important;font-size:1rem;line-height:1.625rem; }
+.typography-sample code { display:block;font-size:.8125rem;overflow-wrap:anywhere; }
+.typography-actions { padding-top:8px;border-top:1px solid var(--border-subtle); }
+@media(max-width:480px){.typography-presets button,.typography-actions button{flex:1;min-width:120px}.typography-settings{gap:12px}}
+
+/* Apply semantic roles even when a menu or dialog renders outside the shell. */
+body :is(.cws-studio__head,.studio-memory-head,.research-history-header,.gallery-preview-header) :is(h2,h3),
+body .product-shell :is(.page-title,.model-center__hero h1) {
+  font-family:var(--font-heading);font-weight:var(--heading-font-weight);letter-spacing:normal;
+}
+body :is(.cws-studio__head,.studio-memory-head,.research-history-header,.gallery-preview-header) :is(h2,h3),
+body .cws-studio__discard h3 {
+  font-size:1.25rem;line-height:1.75rem;
+}
+body .product-shell :is(.msg-agent,.studio-message-content) :is(strong,b) { font-weight:var(--prose-emphasis-weight); }
+body .product-shell :is(.msg-agent,.studio-message-content) :is(h1,h2,h3,h4,h5,h6) { font-weight:var(--heading-font-weight); }
+body .product-shell :is(.msg-agent,.studio-message-content) h1 { font-size:1.75rem;line-height:2.25rem;margin-block:1rem .5rem;letter-spacing:normal; }
+body .product-shell :is(.msg-agent,.studio-message-content) :is(h2,h3) { font-size:1.25rem;line-height:1.75rem;margin-block:1rem .5rem;letter-spacing:normal; }
+body .product-shell :is(.msg-agent,.studio-message-content) :is(h4,h5,h6) { font-size:1rem;line-height:1.5rem;margin-block:1rem .5rem;letter-spacing:normal; }
+body .product-shell :is(.msg-agent,.studio-message-content) :is(ul,ol,blockquote,.md-table-wrap,.md-code-block) { margin-block:.75rem 1rem;max-width:100%; }
+body .product-shell :is(.task-center__header,.model-center__hero,.gallery-panel>header,.stats-header) h1 { margin-bottom:.5rem; }
+body .product-shell :is(.task-center__header,.model-center__hero,.gallery-panel>header,.stats-header) p { margin-block:0 1rem; }
+body :is(.sidebar-session-title,.assistant-history__title,.collab-history__title,.research-history-title,.gallery-card-title,.task-card__title) { overflow-wrap:anywhere;word-break:normal; }
+body .product-shell .provider-list article>div:first-child { min-width:0; }
+body .product-shell .provider-list article :is(b,span) { overflow-wrap:anywhere; }
+body .product-shell .provider-list__actions { flex-wrap:wrap; }
+body .product-shell :is(.gallery-header,.gallery-toolbar,.task-center__toolbar) { gap:1rem;flex-wrap:wrap; }
+html[data-typography-managed] body :is(h1,h2,h3,h4,h5,h6) { font-variation-settings:var(--heading-font-axes) !important; }
+html[data-typography-managed] body :is(h1,h2,h3,h4,h5,h6) :is(span,strong,em,a) { font-family:inherit;font-variation-settings:var(--heading-font-axes) !important; }
+html[data-typography-managed] body :is(.gallery-card-title,.task-card__title,.rrun-title,.pc-discover-card__title,.pc-library-card__title) { font-variation-settings:var(--heading-font-axes) !important;font-weight:var(--heading-font-weight); }

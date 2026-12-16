@@ -19,6 +19,7 @@ export default function AuthEntryPage({ defaultView }: { defaultView: "login" | 
   return (
     <ProductShell
       phase="gateway"
+      onIntro={() => { sessionStorage.setItem(ENTRY_SESSION_KEY, "splash"); router.push("/"); }}
       accessMode={null}
       page="studio"
       onPageChange={() => {}}

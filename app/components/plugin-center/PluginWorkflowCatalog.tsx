@@ -18,8 +18,8 @@ export function PluginWorkflowCatalog() {
   const selected = workflows.find(item => item.key === selection?.key);
   return <section className="plugin-workflow-catalog" aria-label="项目插件工作流">
     <h3>项目插件工作流</h3>
-    <ResearchProjectSelect id="plugin-workflow-project" label="插件项目" allowNone={false} value={runtime.projectId} onChange={runtime.selectProject} description="从插件中心启用项目插件后，可在这里使用它提供的工作流。" />
-    {!workflows.length && <p className="studio-wf-desc">此项目暂无正在运行的插件工作流。</p>}
+    <ResearchProjectSelect id="plugin-workflow-project" label="插件项目" allowNone={false} value={runtime.projectId} onChange={runtime.selectProject} description="在插件中心启用项目插件后，工作流会显示在这里。" />
+    {!workflows.length && <p className="studio-wf-desc">当前项目没有可用的插件工作流。</p>}
     {selected && selection ? <div className="studio-workflow-form" key={selected.key}>
       <button type="button" className="studio-wf-back" onClick={() => setSelection(null)}>返回插件工作流</button>
       <h4>{selected.workflow.title}</h4>

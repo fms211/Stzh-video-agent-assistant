@@ -78,7 +78,7 @@ export type SourceArtifact = {
   excerpt: string;
   toolCallId: string;
   citedBy: string[];
-  trust: "untrusted" | "project_knowledge";
+  trust: "untrusted" | "project_knowledge" | "shared_knowledge";
 };
 
 export type ResearchArtifactEvidence = {

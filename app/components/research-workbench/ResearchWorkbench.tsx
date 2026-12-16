@@ -17,6 +17,8 @@ import type { ResearchInspectorTab } from "./inspector-types";
 import { ResearchRunSurface } from "./ResearchRunSurface";
 import { RunInspector } from "./RunInspector";
 import { PromptRail } from "./PromptRail";
+import { ModalDialog } from "../ModalDialog";
+import { LiquidMaterialBackdrop } from "../LiquidMaterialBackdrop";
 import "./ResearchWorkbench.css";
 
 type Props = {
@@ -24,9 +26,10 @@ type Props = {
   runId: string | null;
   onExit: () => void;
   promptPane: React.ReactNode; // CreativeStudio 传入的 OPCPanel（单实例复用）
+  onUnsavedPlanChange?: (dirty: boolean) => void;
 };
 
-export function ResearchWorkbench({ adapter, runId, onExit, promptPane }: Props) {
+export function ResearchWorkbench({ adapter, runId, onExit, promptPane, onUnsavedPlanChange }: Props) {
   const [store] = useState(() => createResearchLayoutStore(1600));
   const layout = useSyncExternalStore(store.subscribe, store.getSnapshot);
 
@@ -35,9 +38,17 @@ export function ResearchWorkbench({ adapter, runId, onExit, promptPane }: Props)
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [planDirty, setPlanDirty] = useState(false);
+  const [unsavedPlan, setUnsavedPlan] = useState(false);
+  const [exitConfirmation, setExitConfirmation] = useState(false);
   const [manualTab, setManualTab] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement>(null);
+  const reportUnsavedPlan = useCallback((dirty: boolean) => {
+    if (!connection.isActive()) return;
+    setUnsavedPlan(dirty);
+    onUnsavedPlanChange?.(dirty);
+  }, [connection, onUnsavedPlanChange]);
+  useEffect(() => () => onUnsavedPlanChange?.(false), [onUnsavedPlanChange]);
 
   // ResizeObserver → store.setViewport
   useEffect(() => {
@@ -129,7 +140,7 @@ export function ResearchWorkbench({ adapter, runId, onExit, promptPane }: Props)
           >
             {layout.inspectorOpen ? <PanelRightClose aria-hidden="true" size={15} /> : <PanelRightOpen aria-hidden="true" size={15} />}
           </button>
-          <button type="button" className="rworkbench-exit" onClick={onExit} aria-label="退出运行工作台">
+          <button type="button" className="rworkbench-exit" onClick={() => { if (unsavedPlan) setExitConfirmation(true); else onExit(); }} aria-label="退出运行工作台">
             退出工作台
           </button>
         </div>
@@ -161,7 +172,7 @@ export function ResearchWorkbench({ adapter, runId, onExit, promptPane }: Props)
           )}
           {events.filter(event => event.type === "context.prepared").map(event => <StudioContextTrace key={event.seq} trace={event.payload.trace} label={typeof event.payload.stepId === "string" ? `${event.payload.stepId} · 上下文` : "研究上下文"} />)}
           {snapshot ? (
-            <ResearchRunSurface snapshot={snapshot} act={act} updatePlan={updatePlan} busy={busy || syncing || Boolean(syncError)} planDirty={planDirty} onPlanDirtyChange={setPlanDirty} />
+            <ResearchRunSurface snapshot={snapshot} act={act} updatePlan={updatePlan} busy={busy || syncing || Boolean(syncError)} planDirty={planDirty} onPlanDirtyChange={setPlanDirty} hasUnsavedPlan={unsavedPlan} onUnsavedPlanChange={reportUnsavedPlan} />
           ) : (
             <p className="rworkbench-empty">{syncError ? "运行暂时无法加载，请重新同步。" : "正在加载运行…"}</p>
           )}
@@ -182,6 +193,15 @@ export function ResearchWorkbench({ adapter, runId, onExit, promptPane }: Props)
           </div>
         )}
       </div>
+      {exitConfirmation && <ModalDialog className="rworkbench-exit-dialog liquid-material-host" label="放弃未保存的研究计划" onClose={() => setExitConfirmation(false)}>
+        <LiquidMaterialBackdrop />
+        <h3>计划有未保存修改</h3>
+        <p>继续编辑会保留当前草稿；放弃修改后返回工作流，已保存的计划仍保留。</p>
+        <div className="rworkbench-exit-dialog-actions">
+          <button type="button" className="rins-btn rins-btn-primary" autoFocus onClick={() => setExitConfirmation(false)}>继续编辑</button>
+          <button type="button" className="rins-btn" onClick={() => { setExitConfirmation(false); onExit(); }}>放弃修改并退出</button>
+        </div>
+      </ModalDialog>}
     </div>
   );
 }

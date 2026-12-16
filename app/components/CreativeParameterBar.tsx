@@ -72,7 +72,7 @@ export function CreativeParameterBar({
       <div className="cws-parameter-bar__group" role="group" aria-label="风格">
         <Wand2 aria-hidden="true" size={13} className="cws-parameter-bar__icon" />
         <span className="cws-parameter-bar__label">风格</span>
-        <CreativeSelect
+        <CreativeSelect kind="style"
           aria-label="创作风格"
           value={context.styleId}
           placeholder="未设置"
@@ -87,7 +87,7 @@ export function CreativeParameterBar({
       <div className="cws-parameter-bar__group" role="group" aria-label="运镜">
         <SlidersHorizontal aria-hidden="true" size={13} className="cws-parameter-bar__icon" />
         <span className="cws-parameter-bar__label">运镜</span>
-        <CreativeSelect
+        <CreativeSelect kind="camera"
           aria-label="镜头运动"
           value={context.cameraMoveId}
           placeholder="未设置"
@@ -114,7 +114,7 @@ export function CreativeParameterBar({
 
       <div className="cws-parameter-bar__group" role="group" aria-label="时长">
         <span className="cws-parameter-bar__label">时长</span>
-        <CreativeSelect
+        <CreativeSelect kind="time"
           aria-label="视频时长（秒）"
           value={String(context.durationSeconds)}
           placeholder="时长"
@@ -125,7 +125,7 @@ export function CreativeParameterBar({
 
       <div className="cws-parameter-bar__group" role="group" aria-label="画幅">
         <span className="cws-parameter-bar__label">画幅</span>
-        <CreativeSelect
+        <CreativeSelect kind="ratio"
           aria-label="画幅比例"
           value={context.aspect}
           placeholder="画幅"
@@ -134,7 +134,7 @@ export function CreativeParameterBar({
         />
       </div>
 
-      <div className="cws-parameter-bar__grow" aria-label={`上下文摘要：${summary}`}>{summary || "尚未设置参数"}</div>
+      <div className="cws-parameter-bar__grow" data-empty={summary ? undefined : ""} title={summary} aria-label={`上下文摘要：${summary}`}>{summary || "可直接输入创意"}</div>
 
       {onOpenMemory && <button type="button" className="cws-parameter-bar__action cws-parameter-bar__action--ghost" onClick={onOpenMemory} aria-label="管理创意记忆">记忆</button>}
 
@@ -146,7 +146,7 @@ export function CreativeParameterBar({
         aria-label="插入到输入"
         title={canInsert ? "把当前参数组合写入输入框" : "参数未变化或已插入过"}
       >
-        <CornerDownLeft aria-hidden="true" size={13} /> 插入到输入
+        <CornerDownLeft aria-hidden="true" size={13} /> 插入参数
       </button>
       <button
         type="button"
@@ -155,7 +155,7 @@ export function CreativeParameterBar({
         onClick={() => applyPatch({ styleId: null, styleLabel: "", cameraMoveId: null, cameraMoveLabel: "", selectedParams: [], durationSeconds: 8, aspect: "16:9" })}
         aria-label="重置参数"
       >
-        <RotateCcw aria-hidden="true" size={13} /> 重置参数
+        <RotateCcw aria-hidden="true" size={13} /> 重置
       </button>
     </LiquidGlassSurface>
   );

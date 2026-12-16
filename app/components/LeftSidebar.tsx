@@ -9,6 +9,8 @@ export type StagedFile = { id: string; name: string; file: File };
 export type HistorySession = { id: string; title: string; timestamp: number; messageCount: number };
 
 type Props = {
+  pendingFiles?: File[];
+  onRemovePending?: (index: number) => void;
   files: StagedFile[];
   onFileClick: (file: StagedFile) => void;
   onClear: () => void;
@@ -53,7 +55,7 @@ function groupSessions(sessions: HistorySession[]): Map<string, HistorySession[]
 }
 
 export default function LeftSidebar({
-  files, onFileClick, onClear,
+  files, pendingFiles = [], onRemovePending, onFileClick, onClear,
   sessions, activeSessionId,
   onSessionClick, onSessionDelete, onNewChat, onGoHome,
   forceOpen = false,
@@ -131,8 +133,9 @@ export default function LeftSidebar({
             type="button"
             className={`sidebar-tab ${tab === "files" ? "active" : ""}`}
             onClick={() => setTab("files")}
+            data-pending-count={pendingFiles.length || undefined}
           >
-            文件{hasFiles ? ` (${files.length})` : ""}
+            文件{files.length + pendingFiles.length > 0 ? ` (${files.length + pendingFiles.length})` : ""}
           </button>
         </div>
 
@@ -166,7 +169,7 @@ export default function LeftSidebar({
             {!hasSessions ? (
               <div className="sidebar-empty">
                 <p className="sidebar-empty-title">暂无历史对话</p>
-                <p className="sidebar-empty-desc">在右侧输入框开始对话，历史记录将显示在这里</p>
+                <p className="sidebar-empty-desc">发送第一条消息后，在这里找回对话。</p>
               </div>
             ) : filteredSessions.length === 0 ? (
               <div className="sidebar-empty">
@@ -212,12 +215,21 @@ export default function LeftSidebar({
           </div>
         ) : (
           <div className="sidebar-file-list">
-            {!hasFiles ? (
+            {pendingFiles.length>0 && <section className="studio-pending-files" aria-label="本次输入的附件">
+              <h4>Coze 待发送 · {pendingFiles.length}</h4>
+              {pendingFiles.map((file,index)=><div key={file.name+index} className="studio-file-row">
+                <span>{file.name.includes(".") ? file.name.split(".").at(-1)?.toUpperCase() : "文件"}</span>
+                <span title={file.name}>{file.name}</span>
+                <button type="button" aria-label={"移除待发送文件 "+file.name} disabled={!onRemovePending} onClick={()=>onRemovePending?.(index)}>×</button>
+              </div>)}
+            </section>}
+            {!hasFiles && !pendingFiles.length && (
               <div className="sidebar-empty">
-                <p className="sidebar-empty-title">暂无上传文件</p>
-                <p className="sidebar-empty-desc">上传文件后会自动出现在这里</p>
+                <p className="sidebar-empty-title">暂无附件</p>
+                <p className="sidebar-empty-desc">点击输入框左侧的加号添加附件。</p>
               </div>
-            ) : (
+            )}
+            {hasFiles && (
               <>
                 <div className="sidebar-section-actions">
                   <button type="button" onClick={onClear} className="sidebar-clear-btn">清空</button>

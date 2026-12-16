@@ -1,90 +1,51 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
-import { ArrowRight, CircleDot } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { playTitle } from "@/app/visuals/title-particles";
+import { useVisualSettings } from "@/app/visuals/StarSurface";
 
-gsap.registerPlugin(useGSAP);
-
-type Props = { onEnter: () => void };
-
-export default function SplashScreen({ onEnter }: Props) {
-  const scope = useRef<HTMLDivElement>(null);
+export default function SplashScreen({ onEnter }: { onEnter: () => void }) {
+  const pitch = useRef<HTMLElement>(null);
   const [igniting, setIgniting] = useState(false);
+  const { reduced, paused, particles, replay } = useVisualSettings();
+  const begin = useCallback(() => setIgniting(true), []);
 
-  useGSAP(() => {
-    gsap.set(".splash-core__flare", { scale: 0.76, opacity: 0.26 });
-  }, { scope });
-
-  const startEnter = useCallback(() => {
-    if (igniting) return;
-    setIgniting(true);
-
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      window.setTimeout(onEnter, 160);
-      return;
-    }
-
-    const flare = scope.current?.querySelector(".splash-core__flare");
-    gsap.timeline({ onComplete: onEnter })
-      .to(flare || [], {
-        scale: 1.32,
-        opacity: 0.72,
-        duration: 0.22,
-        ease: "power2.out",
-      })
-      .to(flare || [], {
-        scale: 0.92,
-        opacity: 0.34,
-        duration: 0.26,
-        ease: "power3.inOut",
-      }, ">-0.04");
-  }, [igniting, onEnter]);
+  useLayoutEffect(() => {
+    if (!pitch.current || reduced || !particles || paused || igniting) return;
+    return playTitle(pitch.current);
+  }, [replay, reduced, particles, paused, igniting]);
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
+    if (!igniting) return;
+    const timer = window.setTimeout(onEnter, reduced ? 0 : 90);
+    return () => window.clearTimeout(timer);
+  }, [igniting, onEnter, reduced]);
+
+  useEffect(() => {
+    const enter = (event: KeyboardEvent) => {
+      if (event.isComposing || event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key !== "Enter" && event.key !== " ") return;
+      if (event.target instanceof Element && event.target.closest("button,a,input,textarea,select,[contenteditable]")) return;
       event.preventDefault();
-      startEnter();
+      begin();
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [startEnter]);
+    window.addEventListener("keydown", enter);
+    return () => window.removeEventListener("keydown", enter);
+  }, [begin]);
 
   return (
-    <section ref={scope} className="entry-stage entry-stage--splash" aria-label="产品启动入口">
-      <div className="entry-stage__copy">
-        <div className="entry-eyebrow"><CircleDot size={13} /> 腾昇智和 · 视频智能体</div>
-        <h1 className="page-title">点火，进入创作工作区</h1>
-        <p>从一句话到分镜、素材与成片，智能体一次完成。</p>
-        <button
-          type="button"
-          className="entry-primary-action"
-          onClick={startEnter}
-          disabled={igniting}
-        >
-          <span>{igniting ? "正在进入…" : "点火并继续"}</span>
-          <ArrowRight size={17} />
+    <section ref={pitch} className="entry-pitch" aria-label="产品启动入口">
+      <h1>点火，进入<br />创作工作区</h1>
+      <p>从构思、分镜到视频，<br />让 AI 短视频导演陪你完成创作。</p>
+      <canvas aria-hidden="true" hidden />
+      <div className="entry-start">
+        <button type="button" className="entry-primary-action" onClick={begin} disabled={igniting}>
+          {igniting ? "正在点火" : "点火并继续"}
+          <motion.span layoutId="brand-core" transition={{duration:reduced ? 0 : .18}}><ArrowRight size={18} /></motion.span>
         </button>
-        <span className="entry-key-hint">也可按 Enter 或 Space</span>
-      </div>
-
-      <div className="entry-stage__visual" aria-hidden="true">
-        <motion.div
-          layoutId="brand-core"
-          className={`splash-core ${igniting ? "is-igniting" : ""}`}
-          transition={{ type: "spring", stiffness: 180, damping: 24 }}
-        >
-          <span className="splash-core__flare" />
-          <span className="splash-core__surface" />
-          <span className="splash-core__highlight" />
-        </motion.div>
-        <div className="entry-telemetry">
-          <span>智能体就绪</span>
-          <strong>{igniting ? "同步中" : "就绪"}</strong>
-        </div>
+        <span>或按 <kbd>Enter</kbd></span>
       </div>
     </section>
   );

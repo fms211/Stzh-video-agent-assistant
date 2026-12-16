@@ -1,0 +1,11 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const {restoreResearchEntry,forgetResearchEntry}=require("../app/lib/research-runtime/entry-recovery.ts");
+function storage(initial){let value=initial;return {getItem:()=>value,removeItem:()=>{value=null;},set:valueNext=>{value=valueNext;},value:()=>value};}
+test("missing entry performs no server read",async()=>{let reads=0;const result=await restoreResearchEntry(storage(null),"key",{getRun(){reads++;}},()=>true);assert.equal(result.state,"empty");assert.equal(reads,0);});
+test("failed restoration preserves the entry for an explicit retry",async()=>{const store=storage("saved");let fail=true;const reader={getRun:async id=>{if(fail)throw new Error("offline");return{runId:id};}};
+  assert.equal((await restoreResearchEntry(store,"key",reader,()=>true)).state,"failed");assert.equal(store.value(),"saved");fail=false;assert.equal((await restoreResearchEntry(store,"key",reader,()=>true)).state,"loaded");});
+test("late restoration cannot publish after another selection or owner disposal",async()=>{let resolve,current=true;const pending=restoreResearchEntry(storage("old"),"key",{getRun:()=>new Promise(r=>resolve=r)},()=>current);current=false;resolve({runId:"old"});assert.equal((await pending).state,"cancelled");});
+test("wrong returned run is not opened as the saved entry",async()=>{const result=await restoreResearchEntry(storage("old"),"key",{getRun:async()=>({runId:"other"})},()=>true);assert.equal(result.state,"failed");assert.equal(result.entryId,"old");});
+test("forget clears only the expected local entry and preserves a newer bookmark",()=>{const store=storage("old");store.set("new");assert.equal(forgetResearchEntry(store,"key","old"),"changed");assert.equal(store.value(),"new");assert.equal(forgetResearchEntry(store,"key","new"),"cleared");assert.equal(store.value(),null);});
+test("blocked storage reports failure without issuing a request",async()=>{let reads=0;const store={getItem(){throw new Error("denied");},removeItem(){throw new Error("denied");}};assert.equal((await restoreResearchEntry(store,"key",{getRun(){reads++;}},()=>true)).state,"failed");assert.equal(reads,0);assert.equal(forgetResearchEntry(store,"key","old"),"failed");});
