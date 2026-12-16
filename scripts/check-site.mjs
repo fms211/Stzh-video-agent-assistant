@@ -11,13 +11,24 @@ const shots = "output/site-check";
 const repo = process.env.GITHUB_REPOSITORY || "fms211/Stzh-video-agent-assistant";
 const prefix = "/" + repo.split("/")[1] + "/";
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
-const types = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html",
+const types = { ".vtt": "text/vtt", ".js": "text/javascript", ".css": "text/css", ".html": "text/html",
   ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2" };
+const tours = JSON.parse(await readFile("docs/site/tours.json", "utf8"));
+for (const file of ["README.md", "README.zh-CN.md"]) {
+  const text = await readFile(file, "utf8");
+  for (const { id } of tours.videos) {
+    const player = "https://fms211.github.io/Stzh-video-agent-assistant/watch/" + id + "/";
+    assert.ok(text.includes("](docs/images/" + id + "-tour.jpg)](" + player + ")"), file + " cover " + id);
+    const download = "/releases/download/" + tours.tag + "/stzh-" + id + "-tour.mp4";
+    assert.ok(text.includes(download), file + " MP4 " + id);
+  }
+}
 const files = new Set((await readdir(root, { recursive: true })).map(name => name.replaceAll("\\", "/")));
 await mkdir(shots, { recursive: true });
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, "http://localhost").pathname;
-  const name = path.slice(prefix.length) || "index.html";
+  const relative = path.slice(prefix.length);
+  const name = relative.endsWith("/") || !relative ? relative + "index.html" : relative;
   const contentType = types[extname(name)];
   if (!path.startsWith(prefix) || !files.has(name) || !contentType) {
     response.writeHead(404).end();
@@ -152,8 +163,23 @@ async function check(viewport, mobile) {
       await page.setViewportSize({ width, height: viewport.height });
       await dimensions();
     }
+    await page.setViewportSize(viewport);
+    // Original MP4s are attached after release. A visit must not download them automatically.
+    for (const { id, title, chapters } of tours.videos) {
+      await page.goto(origin + prefix + "watch/" + id + "/");
+      await role("heading", title).waitFor();
+      const video = page.locator("video");
+      assert.equal(await video.getAttribute("preload"), "none");
+      assert.equal(await video.getAttribute("src"), "../../media/stzh-" + id + "-tour.mp4");
+      const download = base + "/releases/download/" + tours.tag + "/stzh-" + id + "-tour.mp4";
+      assert.equal(await role("link", "下载 MP4").getAttribute("href"), download);
+      const markers = page.locator(".chapter-list button");
+      assert.deepEqual(await markers.evaluateAll(nodes => nodes.map(n => Number(n.dataset.start))), chapters.map(row => row[0]));
+      await button("播放视频").waitFor();
+      await capture("watch-" + id);
+    }
     assert.deepEqual(errors, []);
-    console.log(device, "navigation, screenshots, playback, modes, copy feedback, downloads and width checks passed");
+    console.log(device, "navigation, screenshots, playback, modes, copy feedback, downloads, both video pages and width checks passed");
   } finally {
     await context.close();
   }

@@ -1,10 +1,20 @@
 # Stzh · Video Agent Assistant
 
-[简体中文](README.zh-CN.md)  ·  **[v1.40.1](package.json)**  ·  [Interactive tour](https://fms211.github.io/Stzh-video-agent-assistant/)  ·  [Downloads](https://github.com/fms211/Stzh-video-agent-assistant/releases/latest)  ·  [Quick start](#quick-start)  ·  [Documentation](docs/README.md)  ·  [Update history](更新md/README.md)
+[简体中文](README.zh-CN.md)  ·  **[v1.40.2](package.json)**  ·  [Interactive tour](https://fms211.github.io/Stzh-video-agent-assistant/)  ·  [Downloads](https://github.com/fms211/Stzh-video-agent-assistant/releases/latest)  ·  [Videos](#video-walkthroughs)  ·  [Quick start](#quick-start)  ·  [Documentation](docs/README.md)  ·  [Update history](更新md/README.md)
 
 Plan a short video from a brief, turn it into timed shots, and follow each generation task through to the gallery. Stzh keeps the script, camera directions, references and project memory together.
 
 ![Stzh creative workspace with conversation history, the central composer and project context](docs/images/workshop.jpg)
+
+## Video walkthroughs
+
+| Creative studio · 03:26 | Coze agent, knowledge base and workflows · 02:03 |
+| --- | --- |
+| [![Play the creative studio walkthrough](docs/images/workshop-tour.jpg)](https://fms211.github.io/Stzh-video-agent-assistant/watch/workshop/) | [![Play the Coze agent, knowledge base and workflow walkthrough](docs/images/coze-tour.jpg)](https://fms211.github.io/Stzh-video-agent-assistant/watch/coze/) |
+| Set shot parameters, personalize the studio and review storyboards, tasks and results. | Trace a camera move to its source and follow the nodes in four Coze workflows. |
+| [▶ Watch online](https://fms211.github.io/Stzh-video-agent-assistant/watch/workshop/) · [Download MP4](https://github.com/fms211/Stzh-video-agent-assistant/releases/download/v1.40.2/stzh-workshop-tour.mp4) | [▶ Watch online](https://fms211.github.io/Stzh-video-agent-assistant/watch/coze/) · [Download MP4](https://github.com/fms211/Stzh-video-agent-assistant/releases/download/v1.40.2/stzh-coze-tour.mp4) |
+
+Open either cover to watch the video, then choose a chapter in the player. Both recordings are in 1080p with Chinese captions and no audio.
 
 ## From a brief to a storyboard
 

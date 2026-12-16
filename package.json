@@ -1,6 +1,6 @@
 {
   "name": "stzh-video-agent-assistant",
-  "version": "1.40.1",
+  "version": "1.40.2",
   "private": true,
   "main": "electron/main.js",
   "author": "腾昇智和",

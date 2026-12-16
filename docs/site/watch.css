@@ -1,0 +1,62 @@
+body {
+  min-height: 100svh;
+  background: radial-gradient(ellipse at 78% 16%, #112444 0, transparent 51%), #060b16;
+}
+.shell { width: min(1320px, 90%) }
+.back, .movie-heading, .next-film, .chapter-list h2,
+.chapter-list button, #start { display: flex; align-items: center }
+.nav { border-bottom: 1px solid var(--line) }
+.back, .next-film { min-height: 44px; gap: 9px; color: #cdd9ec }
+.movie-heading { justify-content: space-between; gap: 22px }
+.movie-heading { margin: clamp(32px,5vh,58px) 0 26px }
+.movie-heading h1 { text-wrap: balance; margin: 0 0 9px; font-size: clamp(25px,3vw,42px); letter-spacing: -.025em }
+.movie-heading p, #caption { color: var(--muted); font-size: 15px }
+.movie-heading .button { font-size: 15px; min-height: 46px; padding: 0 18px }
+.cinema { display: grid; grid-template-columns: minmax(0, 1fr) clamp(288px,25vw,340px); gap: 22px }
+.player { position: relative; aspect-ratio: 16/9; background: #02050b; border-radius: 16px; scroll-margin-top: 12px }
+video { width: 100%; height: 100%; display: block; border-radius: inherit; background: black }
+video:focus-visible { outline: 2px solid #9dd9ff; outline-offset: 3px }
+#start {
+  position: absolute; inset: 0; margin: auto; width: fit-content; height: 52px;
+  color: white; background: #070e1cdb; border: 1px solid #e7f2ff52;
+  border-radius: 40px; padding: 0 22px; gap: 9px; font-weight: 600;
+  box-shadow: 0 7px 40px #04071445; backdrop-filter: blur(12px);
+}
+#start:hover { background: #111e35; color: var(--amber) }
+#start svg { color: var(--amber); fill: currentColor; width: 16px }
+aside { position: relative }
+.chapter-list { position: absolute; inset: 0; border-radius: 16px; display: flex; flex-direction: column; padding: 16px 8px 10px; background: #b0cdff0b }
+.chapter-list h2 { font-size: 19px; letter-spacing: .02em; padding: 0 13px 11px; gap: 9px }
+.chapter-list h2 span { color: var(--muted); font-size: 14px; font-weight: 400 }
+.chapter-list ol { overflow: auto; list-style: none; margin: 0; padding: 2px 3px; scrollbar-color: #576986 #162037; scrollbar-width: thin }
+.chapter-list button {
+  width: 100%; min-height: 46px; padding: 10px; gap: 13px; color: #d8e0ee; font-size: 14px;
+  text-align: left; border-radius: 10px; overflow-wrap: anywhere;
+}
+.chapter-list button time { flex-shrink: 0; font-size: 13px; color: #9faec5; font-variant-numeric: tabular-nums }
+.chapter-list button:hover { background-color: #93b6f41c }
+.chapter-list button[aria-current] { background: #fbb3531f; color: #ffdd9f; font-weight: 600 }
+.chapter-list button[aria-current] time, .next-film, .failure a { color: var(--amber) }
+.chapter-list button:focus-visible { outline-offset: -2px }
+.failure { margin-top: 18px }
+.cinema { padding-bottom: 36px; row-gap: 14px }
+#caption { align-self: center; text-wrap: pretty }
+#caption.playing { color: #e6edff; font-size: 17px }
+.next-film { font-size: 15px; max-width: 100%; justify-self: end }
+.next-film:hover { color: #fff }
+@media(max-width: 940px) {
+  .cinema { grid-template-columns: 1fr; gap: 17px }
+  .chapter-list { position: static }
+  .chapter-list ol { max-height: 310px }
+  #caption { grid-row: 2; min-height: 3.5em }
+  .next-film { justify-self: start }
+}
+@media(max-width: 580px) {
+  .movie-heading { flex-direction: column; align-items: start; margin: 22px 0 16px; gap: 10px }
+  .movie-heading .button { min-height: 44px; padding-inline: 10px; margin-left: -9px; box-shadow: none; color: var(--amber); background: none }
+  .back, .movie-heading p, #caption { font-size: 14px }
+  .player { border-radius: 10px }
+  #start { font-size: 14px; height: 44px; padding: 0 15px }
+  .chapter-list { padding-top: 13px }
+  .chapter-list button { gap: 10px; padding-inline: 8px }
+}
