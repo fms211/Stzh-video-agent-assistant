@@ -15,6 +15,8 @@
     "lint": "eslint",
     "release:next": "node scripts/release.mjs next",
     "release:check": "node scripts/release.mjs check",
+    "site:build": "node scripts/build-site.mjs",
+    "site:check": "node scripts/check-site.mjs",
     "release:verify": "node scripts/release.mjs verify",
     "icons:generate": "node scripts/generate-app-icons.mjs",
     "test:p0": "node --test test/*.test.js && npm --prefix server test",

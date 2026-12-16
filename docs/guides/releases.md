@@ -36,10 +36,12 @@ npm run release:check
 
 ## 开发与验证
 
-在[更新记录](../../更新md/README.md)中按日期新增本轮说明，写明用户可见变化、数据或接口影响、验证结果和回滚方式。安装前后端依赖后，在根目录执行以下命令。
+在[更新记录](../../更新md/README.md)中按日期新增本轮说明，写明用户可见变化、数据或接口影响、验证结果和回滚方式。可以在 `docs/releases/vX.Y.Z.md` 补充面向使用者的本版更新摘要，发布任务会将它放进 Release 说明。安装前后端依赖后，在根目录执行以下命令。
 
 ```bash
 npm run release:verify
+npm run site:build
+npm run site:check
 git status --short
 ```
 
@@ -75,7 +77,7 @@ gh pr create --draft --base main --head $versionBranch
 
 ## 检查并合入 main
 
-[GitHub 检查](../../.github/workflows/verify.yml)在向 `main` 提交 PR 时校验来源分支、补丁增量和版本文件，再运行 [Windows 验证套件](../TESTING.md)。合并到 `main` 后会再次验证。当前分支可用下列命令查看 PR 状态。
+[GitHub 检查](../../.github/workflows/verify.yml)在向 `main` 提交 PR 时校验来源分支、补丁增量和版本文件，再运行 [Windows 验证套件](../TESTING.md)。合并到 `main` 后会再次验证。通过后由同一工作流创建正式 Release 并部署中文产品站。构建内容、重跑条件与核对方法见[站点与发布包](publishing.md)。当前分支可用下列命令查看 PR 状态。
 
 ```bash
 gh pr view --json url,baseRefName,headRefName,headRefOid,isDraft,mergeable

@@ -18,6 +18,8 @@ npm run release:verify
 
 | 命令 | 检查范围 |
 | --- | --- |
+| `npm run site:build` | 生成带相对资源路径的产品站，核对模板、图标、文件及站内锚点 |
+| `npm run site:check` | 构建产品站后用 Playwright 检查桌面与移动布局，详见[站点验证与打包](guides/publishing.md) |
 | `npm run release:check` | 前后端版本、两份锁文件、两个 README 版本链接及版本分支 |
 | `npm run lint` | 仓库 ESLint 规则覆盖的 Web 代码 |
 | `npm run test:p0` | 沿用 Node.js 默认并发，先运行前端测试，再运行服务端测试 |

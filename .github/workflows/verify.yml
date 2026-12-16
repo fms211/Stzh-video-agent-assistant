@@ -1,4 +1,4 @@
-name: Web and server checks
+name: Verify and publish
 
 on:
   pull_request:
@@ -10,14 +10,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: verify-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
     name: Version, tests and static export
     runs-on: windows-latest
     timeout-minutes: 25
+    outputs:
+      tag: ${{ steps.packages.outputs.tag }}
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       NEXT_TELEMETRY_DISABLED: "1"
@@ -47,3 +49,132 @@ jobs:
         run: npm --prefix server ci --no-audit --no-fund
       - name: Run lint, both test suites and the production build
         run: npm run release:verify
+      - name: Build the public product site
+        run: npm run site:build
+      - name: Check the product site on desktop and mobile
+        run: npm run site:check
+      - name: Package source and same-origin Web export
+        id: packages
+        run: python -X utf8 scripts/package-release.py
+      - name: Stage the release downloads
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: |
+            output/release/stzh-source-${{ steps.packages.outputs.tag }}.zip
+            output/release/stzh-web-${{ steps.packages.outputs.tag }}.zip
+            output/release/notes.md
+            output/release/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+      - name: Stage the product site
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: output/pages
+
+  publish:
+    name: Publish versioned downloads
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      current: ${{ steps.release.outputs.current }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release
+      - name: Verify packages and release this exact commit
+        id: release
+        working-directory: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha256sum --check --strict SHA256SUMS.txt
+          assets=("stzh-source-$TAG.zip" "stzh-web-$TAG.zip" "SHA256SUMS.txt")
+          # A failed lookup must not be confused with a missing tag.
+          refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
+            test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+          fi
+          if gh release view "$TAG" --json isDraft,targetCommitish,assets > existing.json; then
+            if [[ "$(jq -r .isDraft existing.json)" == "true" ]]; then
+              test "$(jq -r .targetCommitish existing.json)" = "$GITHUB_SHA"
+              gh release upload "$TAG" "${assets[@]}" --clobber
+              gh release edit "$TAG" --notes-file notes.md --draft=false --latest=false
+            fi
+          else
+            gh release create "$TAG" "${assets[@]}" --target "$GITHUB_SHA" \
+              --title "腾昇智和 · $TAG" --notes-file notes.md --latest=false
+          fi
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+          gh release view "$TAG" --json assets,isDraft,url > published.json
+          jq -e '.isDraft == false' published.json
+          mkdir -p verified
+          for file in "${assets[@]}"; do
+            if jq -e --arg f "$file" '.assets | any(.name == $f)' published.json > /dev/null; then
+              gh release download "$TAG" --pattern "$file" --dir verified
+            fi
+          done
+          # On retry, restore a missing file only when its published checksum agrees.
+          if [[ ! -f verified/SHA256SUMS.txt ]]; then
+            (cd verified && sha256sum --check --strict ../SHA256SUMS.txt)
+            gh release upload "$TAG" SHA256SUMS.txt
+            cp SHA256SUMS.txt verified/
+          fi
+          for file in "${assets[@]:0:2}"; do
+            digest=$(awk -v f="$file" '$2 == f {print $1}' verified/SHA256SUMS.txt)
+            [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+            if [[ ! -f "verified/$file" ]]; then
+              test "$(sha256sum "$file" | cut -d' ' -f1)" = "$digest"
+              gh release upload "$TAG" "$file"
+              gh release download "$TAG" --pattern "$file" --dir verified
+            fi
+            test "$(sha256sum "verified/$file" | cut -d' ' -f1)" = "$digest"
+          done
+          if [[ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]; then
+            gh release edit "$TAG" --latest
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          fi
+          jq -r .url published.json >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Publish the GitHub Pages site
+    needs: [verify, publish]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.publish.outputs.current == 'true'
+    concurrency: github-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check the main branch again before deploying
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          remote=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [[ "$remote" == "$GITHUB_SHA" ]]; then
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy the verified site
+        if: steps.current.outputs.deploy == 'true'
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

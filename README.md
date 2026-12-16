@@ -1,6 +1,6 @@
 # Stzh · Video Agent Assistant
 
-[简体中文](README.zh-CN.md)  ·  **[v1.40.1](package.json)**  ·  [Quick start](#quick-start)  ·  [Documentation](docs/README.md)  ·  [Update history](更新md/README.md)
+[简体中文](README.zh-CN.md)  ·  **[v1.40.1](package.json)**  ·  [Interactive tour](https://fms211.github.io/Stzh-video-agent-assistant/)  ·  [Downloads](https://github.com/fms211/Stzh-video-agent-assistant/releases/latest)  ·  [Quick start](#quick-start)  ·  [Documentation](docs/README.md)  ·  [Update history](更新md/README.md)
 
 Plan a short video from a brief, turn it into timed shots, and follow each generation task through to the gallery. Stzh keeps the script, camera directions, references and project memory together.
 
@@ -15,7 +15,7 @@ Plan a short video from a brief, turn it into timed shots, and follow each gener
 | [![Three shots with time, frame description and camera movement](docs/images/storyboard.jpg)](docs/images/storyboard.jpg) | [![Task queue with the progress and details of the lighthouse example](docs/images/tasks.jpg)](docs/images/tasks.jpg) |
 | Check timing, framing and camera movement. | Inspect progress, history and returned results. |
 
-The screenshots use local sample data. The lighthouse example shows a text response. Video generation requires a configured service with available quota.
+[Explore the eight-second storyboard](https://fms211.github.io/Stzh-video-agent-assistant/#modes) in four creative modes. The tour uses sample data and three AI-generated stills. Live video generation requires an active backend and a configured provider with available credits.
 
 | Creative mode | When to use it |
 | --- | --- |
@@ -73,6 +73,6 @@ For a same-origin deployment, set `NEXT_PUBLIC_AGENT_BACKEND_URL=` before buildi
 
 Use `npm run release:check` to verify version consistency and `npm run release:verify` for lint, tests and the static build. Each delivery increments the patch number once, uses its own `fms688/vX.Y.Z` branch and returns to `main` through a checked pull request. [Release workflow](docs/guides/releases.md) · [Testing](docs/TESTING.md)
 
-[Previous releases](docs/releases/) · [Reports, presentations and archived screenshots](docs/archive/README.md) · [Third-party notices](docs/third-party-notices/) · [Asset licenses](public/licenses/)
+[Release history](https://github.com/fms211/Stzh-video-agent-assistant/releases) · [Pages and packaging](docs/guides/publishing.md) · [Reports, presentations and archived screenshots](docs/archive/README.md) · [Third-party notices](docs/third-party-notices/) · [Asset licenses](public/licenses/)
 
 The repository has no project-wide license. Individual components and assets carry their own terms.

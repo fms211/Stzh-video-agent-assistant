@@ -2,7 +2,7 @@
 
 [返回文档导航](../README.md) · [当前界面](../../README.zh-CN.md) · [版本记录](../../更新md/README.md)
 
-这里保留旧界面、开发过程和演示资料。文稿中的功能范围和截图对应各自制作时的版本。当前运行方法见[快速启动](../../README.zh-CN.md#快速启动)。
+这里保留旧界面、开发过程和演示资料。使用 Release 的精简源码包时，请从[在线归档](https://github.com/fms211/Stzh-video-agent-assistant/tree/main/docs/archive)查阅历史原件。文稿中的功能范围和截图对应各自制作时的版本。当前运行方法见[快速启动](../../README.zh-CN.md#快速启动)。
 
 ## 开发过程
 

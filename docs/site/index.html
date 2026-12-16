@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#060b17">
+  <meta name="description" content="腾昇智和 AI 短视频导演，写脚本、拆分镜、定运镜。用 8 秒灯塔分镜体验 Coze 创作、单助手、工作流和协作编排。">
+  <meta property="og:title" content="腾昇智和 · AI 短视频导演">
+  <meta property="og:description" content="从一句创意，到每一个镜头。体验四种短视频创作方式。">
+  <meta property="og:image" content="{{site}}images/workshop.jpg">
+  <link rel="canonical" href="{{site}}">
+  <link rel="icon" href="images/stzh.png">
+  <link rel="stylesheet" href="studio.css">
+  <title>腾昇智和 · AI 短视频导演</title>
+  <script type="module" src="studio.js"></script>
+</head>
+<body>
+  <a href="#main" class="skip">跳到正文</a>
+  <header id="mast">
+    <div class="shell nav">
+      <a href="#top" class="brand" aria-label="腾昇智和，回到首页">
+        <img alt="" width="40" height="40" src="images/stzh.png">
+        <span>腾昇智和</span>
+      </a>
+      <nav id="nav-links" aria-label="主导航">
+        <a href="#workshop">工坊实景</a>
+        <a href="#modes">创作模式</a>
+        <a href="#download">版本下载</a>
+        <a href="{{repo}}/blob/main/docs/README.md">使用文档 {{icon:ArrowUpRight}}</a>
+      </nav>
+      <div class="nav-actions">
+        <button type="button" id="motion" class="icon-btn" aria-label="暂停星环动效" title="暂停星环动效">
+          {{icon:Pause}} {{icon:Play}}
+        </button>
+        <a class="github" href="{{repo}}">{{icon:GitBranch}} GitHub {{icon:ArrowUpRight}}</a>
+        <button class="icon-btn" id="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="展开导航">
+          {{icon:Menu}} {{icon:X}}
+        </button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <canvas id="sky" aria-hidden="true"></canvas>
+      <div class="shell composition">
+        <div class="introduction">
+          <p class="eyebrow">AI 短视频导演</p>
+          <h1 id="hero-title">从一句创意，<br>到每一个<span>镜头</span>。</h1>
+          <p class="lead">写脚本、拆分镜、定运镜。和 AI 一起打磨每个镜头，随时查看任务进度和创作结果。</p>
+          <div class="cta">
+            <a class="button gold" href="#modes">{{icon:Play}} 体验四种模式</a>
+            <a class="button glass" href="#download">{{icon:Download}} 下载 v{{version}}</a>
+          </div>
+        </div>
+        <div class="celestial">
+          <div class="universe">
+            <img src="images/nebula.jpg" fetchpriority="high" width="960" height="540" id="poster" alt="">
+            <canvas id="star" aria-hidden="true"></canvas>
+          </div>
+          <button type="button" id="switch-star" title="切换智能体外观" hidden>
+            {{icon:Shuffle}} <span aria-live="polite">创意生命体</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="shell showcase" id="workshop" aria-labelledby="workshop-title">
+      <div class="section-row">
+        <h2 id="workshop-title">工坊实景</h2>
+        <div class="tabs" role="tablist" aria-label="切换工坊截图">
+          <button type="button" role="tab" id="shot-home" aria-selected="true" aria-controls="screen" data-screen="workshop">创意工坊</button>
+          <button type="button" role="tab" id="shot-boards" aria-selected="false" tabindex="-1" aria-controls="screen" data-screen="storyboard">分镜对话</button>
+          <button type="button" role="tab" id="shot-tasks" aria-selected="false" tabindex="-1" aria-controls="screen" data-screen="tasks">任务中心</button>
+        </div>
+      </div>
+      <div id="screen" role="tabpanel" aria-labelledby="shot-home">
+        <button id="expand" class="screen-image" type="button" aria-label="放大工坊截图" aria-haspopup="dialog">
+          <img src="images/workshop.jpg" id="screenshot" width="1920" height="1000" alt="创意工坊的会话、创作输入框与项目上下文">
+          <span>{{icon:Expand}} <span>放大</span></span>
+        </button>
+        <div class="caption"><p id="screen-note">左边找回会话，中央写下想法，右边核对参考素材与创作参数。</p><span>工坊截图 · 样例数据</span></div>
+      </div>
+    </section>
+
+    <section id="modes" aria-labelledby="modes-title">
+      <div class="shell">
+        <div class="feature-intro">
+          <p class="eyebrow">四种创作模式</p>
+          <h2 id="modes-title">用 8 秒，讲一个灯塔的故事</h2>
+          <p>潮水退去，灯塔亮起，一艘小船归港。切换模式，试试不同的创作方式。</p>
+        </div>
+        <div class="tabs modes-tabs" role="tablist" aria-label="四种创作模式">
+          <button role="tab" type="button" id="tab-coze" data-mode="coze" aria-selected="true" aria-controls="mode-panel">{{icon:Clapperboard}} Coze 创作</button>
+          <button role="tab" type="button" id="tab-assistant" data-mode="assistant" aria-selected="false" tabindex="-1" aria-controls="mode-panel">{{icon:MessageSquareText}} 单助手</button>
+          <button role="tab" type="button" id="tab-workflow" data-mode="workflow" aria-selected="false" tabindex="-1" aria-controls="mode-panel">{{icon:Workflow}} 工作流</button>
+          <button role="tab" type="button" id="tab-team" data-mode="team" aria-selected="false" tabindex="-1" aria-controls="mode-panel">{{icon:Users}} 协作编排</button>
+        </div>
+
+        <div class="playground">
+          <div class="monitor">
+            <div class="reel">
+              <img id="exposure" src="images/lighthouse.webp" width="965" height="1629" loading="lazy" alt="海水冲过礁石，白色灯塔立在暮色中">
+              <div class="transport">
+                <button class="icon-btn" type="button" id="play" aria-label="播放八秒分镜">{{icon:Play}}{{icon:Pause}}</button>
+                <span id="counter">00:00 / 00:08</span>
+                <span id="location">潮水与礁石</span>
+              </div>
+              <div class="film-time" aria-hidden="true"></div>
+            </div>
+            <div class="timeline" role="group" aria-label="选择分镜">
+              <button data-frame="0" type="button" aria-pressed="true"><span>00–03s</span> 潮水与礁石</button>
+              <button data-frame="1" type="button" aria-pressed="false"><span>03–05s</span> 灯束亮起</button>
+              <button data-frame="2" type="button" aria-pressed="false"><span>05–08s</span> 归船入港</button>
+            </div>
+          </div>
+          <div id="mode-panel" role="tabpanel" tabindex="0" aria-labelledby="tab-coze">
+            <h3 id="mode-title">把想法拆成三个镜头</h3>
+            <p id="mode-hint">选中一格分镜，查看它的画面和运镜设计。</p>
+            <div class="options" role="group" aria-label="选择演示内容"></div>
+            <div class="result" aria-live="polite" aria-atomic="true">
+              <strong id="result-title">开场 · 低机位慢推</strong>
+              <p id="result-text">镜头贴近银蓝色的潮水向前推进。白色灯塔出现在右侧，天边还留着最后一线暖光。</p>
+            </div>
+            <button type="button" class="text-button" id="copy">{{icon:Copy}} <span>复制分镜表</span></button>
+            <span id="copy-status" role="status"></span>
+            <textarea hidden readonly id="copy-text" aria-label="可手动复制的内容"></textarea>
+          </div>
+        </div>
+        <p class="source-note">本地交互演示 · 分镜图由 AI 生成 · 使用预设内容，无需登录或调用模型</p>
+        <noscript>请启用 JavaScript 体验动态星环、截图切换和四种模式。</noscript>
+      </div>
+    </section>
+
+    <section class="shell distribution" id="download" aria-labelledby="download-title">
+      <div>
+        <p class="eyebrow">版本下载</p>
+        <h2 id="download-title">腾昇智和 <span>v{{version}}</span></h2>
+        <p>源码包含前后端。若已有匹配的 Express 服务，可直接下载构建好的 Web 静态包。</p>
+        <a class="text-button" href="{{repo}}/releases/tag/v{{version}}">版本说明与校验值 {{icon:ArrowUpRight}}</a>
+      </div>
+      <div class="downloads">
+        <a href="{{repo}}/releases/download/v{{version}}/stzh-source-v{{version}}.zip">
+          {{icon:CodeXml}}<span><strong>项目源码</strong><small>ZIP · 本地运行与二次开发</small></span>{{icon:Download}}
+        </a>
+        <a href="{{repo}}/releases/download/v{{version}}/stzh-web-v{{version}}.zip">
+          {{icon:FileArchive}}<span><strong>Web 静态包</strong><small>ZIP · 需同版本后端托管</small></span>{{icon:Download}}
+        </a>
+        <a href="{{repo}}/blob/main/README.zh-CN.md#快速启动">
+          {{icon:BookOpen}}<span><strong>快速启动指南</strong><small>安装依赖、配置密钥与启动工坊</small></span>{{icon:ArrowUpRight}}
+        </a>
+      </div>
+    </section>
+  </main>
+  <footer class="shell">
+    <a class="brand" href="#top"><img alt="" width="28" height="28" src="images/stzh.png">腾昇智和</a>
+    <a href="{{repo}}/blob/main/docs/README.md">文档</a>
+    <a href="{{repo}}/releases">历史版本</a>
+    <a href="{{repo}}">GitHub {{icon:ArrowUpRight}}</a>
+  </footer>
+  <dialog id="lightbox" aria-labelledby="lightbox-title">
+    <div class="dialog-bar">
+      <strong id="lightbox-title">创意工坊</strong>
+      <button type="button" class="icon-btn" id="previous-screen" aria-label="上一张截图">{{icon:ChevronLeft}}</button>
+      <button type="button" class="icon-btn" id="next-screen" aria-label="下一张截图">{{icon:ChevronRight}}</button>
+      <button type="button" class="icon-btn" id="close" aria-label="关闭大图" autofocus>{{icon:X}}</button>
+    </div>
+    <div class="dialog-content" tabindex="0" aria-label="放大截图，可横向滚动"><img id="large-screen" alt=""></div>
+  </dialog>
+</body>
+</html>

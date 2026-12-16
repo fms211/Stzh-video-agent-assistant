@@ -2,6 +2,8 @@
 
 [中文首页](../README.zh-CN.md) · [English](../README.md) · [更新记录](../更新md/README.md)
 
+[中文产品站](https://fms211.github.io/Stzh-video-agent-assistant/) · [正式下载](https://github.com/fms211/Stzh-video-agent-assistant/releases/latest) · [发布与部署记录](https://github.com/fms211/Stzh-video-agent-assistant/actions/workflows/verify.yml)
+
 ## 开始使用
 
 | 要做的事 | 从这里开始 |
@@ -10,7 +12,7 @@
 | 写脚本、拆分镜、跟踪生成结果 | [工坊操作手册](guides/usage.md) · [模型连接](knowledge/model-provider-connections.md) · [Coze 配置](reference/coze.md) |
 | 更新已有安装 | [源码更新与数据保护](guides/updating.md) · [数据目录与备份](reference/database.md) |
 | 部署 Web 和服务端 | [同源与分域部署](../deploy/DEPLOY.md) · [Docker 配置示例](../deploy/DOCKER-DEPLOY.md) |
-| 提交下一版 | [补丁版本和合并流程](guides/releases.md) · [验证命令与常见故障](TESTING.md) |
+| 提交下一版 | [补丁版本和合并流程](guides/releases.md) · [Releases 与 Pages](guides/publishing.md) · [验证命令与常见故障](TESTING.md) |
 
 ## 理解实现
 
