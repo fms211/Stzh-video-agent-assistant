@@ -49,7 +49,7 @@ export default function TypographySettingsPanel() {
     </div>)}
     <div className="typography-local-tools"><button type="button" disabled={reading} onClick={() => void readLocal()}>{reading ? "正在读取" : "读取本机字体"}</button><label htmlFor={`${id}-search`}>搜索本机字体<input id={`${id}-search`} value={query} onChange={event => setQuery(event.target.value)} placeholder="输入字体家族名称" /></label></div>
     <small>读取本机字体需要浏览器授权，字体文件留在本机。也可直接选择项目字库。</small>
-    <div className="typography-sample"><h4>圆润标题与清晰层级</h4><p>问答正文应该清晰、耐读。中文与English、标点“说明”、版本1.40和长段落保持稳定布局。</p><code>{'const message = "代码仍使用等宽字体";'}</code></div>
+    <div className="typography-sample"><h4>圆润标题与清晰层级</h4><p>问答正文应该清晰、耐读。中文与 English、标点“说明”、画幅 16∶9 和长段落保持稳定布局。</p><code>{'const message = "代码仍使用等宽字体";'}</code></div>
     {typography.busy && <p role="status">正在加载所选字体，完成前保留当前字体。</p>}
     {typography.error && <div role="alert"><p>{typography.error}</p><button type="button" onClick={typography.retry}>重试字体加载</button></div>}
     {notice && <p role="status">{notice}</p>}

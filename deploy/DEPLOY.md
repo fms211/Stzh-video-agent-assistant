@@ -1,6 +1,6 @@
 # 腾昇智和 · 静态Web与Express部署
 
-本文按main版本1.40.0源码核对（2026-10-02）。推荐使用完整干净检出或受跟踪源码包，确保server/shared/out版本一致。阶段4仍未完成，本次只更新说明，未做实际服务器部署。
+使用完整检出或 Git 导出的源码包，确保 `server/`、`shared/` 和 `out/` 来自同一版本。先在独立环境验证，再切换运行中的服务。
 
 ## 部署结构与前提
 
@@ -31,7 +31,7 @@ NEXT_PUBLIC_AGENT_BACKEND_URL=
 确保终端不存在覆盖它的同名旧变量，然后：
 
 ~~~bash
-npm run build
+npm run build -- --webpack
 ~~~
 
 产物为根目录 `out/`。当前 `output: "export"`，不能用根目录 `npm start`（next start）托管生产API或页面。分域托管时在构建前填实际HTTPS后端；浏览器始终需要独立Express。
@@ -63,7 +63,7 @@ STZH_CONTEXT_MODE=shadow
 # STZH_RAG_URL=http://127.0.0.1:5000
 ~~~
 
-环境文件没有随库提供的example可复制，密钥生成及其他变量见[后端配置](../BACKEND_SETUP.md)。仅启动Web/账户功能不要求Coze令牌；未配置媒体执行器时任务会排队。
+环境文件没有随库提供的example可复制，密钥生成及其他变量见[后端配置](../docs/guides/backend.md)。仅启动Web/账户功能不要求Coze令牌；未配置媒体执行器时任务会排队。
 
 ## 启动与进程管理
 

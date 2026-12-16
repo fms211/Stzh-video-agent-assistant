@@ -1,6 +1,6 @@
 # 腾昇智和 · 源码同步与本地更新
 
-适用于main当前Node/Next静态导出与Express结构（2026-10-02）。完整启动见[README](README.zh-CN.md)，部署见[部署指南](deploy/DEPLOY.md)。
+已有环境可从 `main` 更新源码和依赖。初次安装见[快速启动](../../README.zh-CN.md)，提交新版本见[补丁版本流程](releases.md)，服务器更新见[部署指南](../../deploy/DEPLOY.md)。
 
 ## 使用Git更新
 
@@ -31,7 +31,7 @@ npm --prefix server ci
 git archive --format=zip --output=stzh-main-source.zip HEAD
 ~~~
 
-这是受跟踪源码快照，不包含依赖、环境文件、数据库、附件、本地语料、Electron原生绑定或构建产物。不要把压缩包直接覆盖正在运行的用户目录。解压到新目录，核对版本，安装依赖，再按[后端配置](BACKEND_SETUP.md)自行建立环境文件。
+这是受跟踪源码快照，不包含依赖、环境文件、数据库、附件、本地语料、Electron原生绑定或构建产物。不要把压缩包直接覆盖正在运行的用户目录。解压到新目录，核对版本，安装依赖，再按[后端配置](backend.md)自行建立环境文件。
 
 若需迁移个人数据，先停止相关写入进程或完成一致性备份，保留数据库、附件及对应JWT/模型加密材料；目录变化不会自动搬迁这些数据。
 
@@ -50,7 +50,7 @@ npm run dev
 同源静态部署构建前设置 `NEXT_PUBLIC_AGENT_BACKEND_URL=`，再执行：
 
 ~~~bash
-npm run build
+npm run build -- --webpack
 npm --prefix server start
 ~~~
 
@@ -58,6 +58,6 @@ API基址在Web构建时固定，单改服务器环境不能更新已经导出�
 
 ## 核对结果
 
-记录实际提交、启动地址、数据目录和 `/health` 执行器状态，打开五个工作区并按需要检查登录、历史、通知。当前文档变更的检查方法见[验证指南](docs/TESTING.md)。
+记录实际提交、启动地址、数据目录和 `/health` 执行器状态，打开五个工作区并按需要检查登录、历史、通知。当前文档变更的检查方法见[验证指南](../TESTING.md)。
 
-页面仍旧时核对当前服务托管的 `out/`、构建时间及浏览器缓存。SQLite错误核对Node/Electron ABI；不能用删除数据库解决原生依赖问题。阶段4未完成，源码同步本身不产生阶段4完整开发记录。
+页面仍显示旧版时，核对服务托管的 `out/`、构建时间和浏览器缓存。SQLite 加载失败时请先检查 Node.js 或 Electron 的 ABI、操作系统和原生模块版本。

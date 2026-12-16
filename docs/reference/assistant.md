@@ -1,6 +1,6 @@
 # 腾昇智和 · 创作助手、工作流与协作
 
-本文按main当前实现核对（2026-10-02），替代早期仅描述5条流程和浏览器直接调用模型的说明。阶段4尚未完成；文本方案、研究报告与真实媒体交付是不同结果。
+本文介绍单助手、普通工作流、风格研究与角色协作的运行过程。生成的文字方案可继续编辑，媒体生成由独立任务处理。
 
 ## 模式与入口
 
@@ -12,7 +12,7 @@
 | 风格研究 | 独立研究工作台 | 服务端计划、审批、工具/模型与来源产物 |
 | 协作编排 | 项目角色团队与预算 | 服务端角色运行、最终指令及确认后媒体任务 |
 
-模型连接在“模型与角色中心”按账户加密保存，实际请求由 `/api/model/chat` 或服务端创作/研究适配器发出。官网、模型列表、保存密钥、连接验证和真实推理是不同步骤，见[连接说明](docs/knowledge/model-provider-connections.md)。
+模型连接在“模型与角色中心”按账户加密保存，实际请求由 `/api/model/chat` 或服务端创作/研究适配器发出。官网、模型列表、保存密钥、连接验证和真实推理是不同步骤，见[连接说明](../knowledge/model-provider-connections.md)。
 
 ## 当前上下文
 
@@ -24,7 +24,7 @@
 
 ## 普通工作流目录
 
-[app/lib/opc-workflows.ts](app/lib/opc-workflows.ts)当前包含6个定义：
+[app/lib/opc-workflows.ts](../../app/lib/opc-workflows.ts)当前包含6个定义：
 
 | ID | 说明 |
 |---|---|
@@ -38,6 +38,8 @@
 可选动态规划与静态步骤均以实际运行保存的快照为准。RAG与搜索返回引用材料，未命中、跳过、失败分别展示；不能将网络搜索默认当成“最新且已核验事实”。
 
 ## 保存与显式续跑
+
+已保存的任务要求会参与后续步骤检索和生成。服务端检查显式字数上限及要求完整输出的步骤。出现 `WORKFLOW_OUTPUT_CONSTRAINT_FAILED` 或 `UPSTREAM_OUTPUT_TRUNCATED` 时，先查看已完成的步骤和出错信息，再决定如何继续。见[约束实现](../../server/workflow-output-constraints.js)。
 
 新普通运行保存不可变计划、原输入、步骤顺序、定义hash及模型/项目配置指纹。逐步调用在服务端保存结果和前序引用；已完成的相同请求可复用保存结果，running/uncertain不重复调用。
 
@@ -57,13 +59,13 @@
 
 消息按账户/会话保存稳定ID与元数据，本地先保存后同步，失败保留副本。摘要为 `extractive-turns-v3` 原文摘录或用户提供摘要，不删原消息、不执行额外模型语义总结。候选记忆需核对后确认，来源变更或权限失效后停止引用。
 
-详见[记忆API](docs/knowledge/studio-memory-api.md)和[四模式机制](docs/knowledge/studio-mechanisms.md)。思考等级、工具调用和容量参数是否被厂商接受取决于实际协议/模型，不能仅凭UI选项保证支持。
+详见[记忆API](../knowledge/studio-memory-api.md)和[四模式机制](../knowledge/studio-mechanisms.md)。思考等级、工具调用和容量参数是否被厂商接受取决于实际协议/模型，不能仅凭UI选项保证支持。
 
 ## 维护入口与限制
 
-- [ModelAssistantPanel](app/components/ModelAssistantPanel.tsx)、[工作流](app/lib/opc-workflows.ts)、[模型客户端](app/lib/llm-client.ts)：界面与普通流程。
-- [创作路由](server/routes/creative-agent.js)、[创作服务](server/creative-agent-service.js)：账户模型、角色、协作。
-- [研究运行时](server/research-runtime.js)、[计划](server/studio-workflow-plans.js)、[步骤结果](server/studio-workflow-results.js)：恢复与事实源。
-- [上下文服务](server/studio-context-service.js)：范围、当前约束和trace。
+- [ModelAssistantPanel](../../app/components/ModelAssistantPanel.tsx)、[工作流](../../app/lib/opc-workflows.ts)、[模型客户端](../../app/lib/llm-client.ts)：界面与普通流程。
+- [创作路由](../../server/routes/creative-agent.js)、[创作服务](../../server/creative-agent-service.js)：账户模型、角色、协作。
+- [研究运行时](../../server/research-runtime.js)、[计划](../../server/studio-workflow-plans.js)、[步骤结果](../../server/studio-workflow-results.js)：恢复与事实源。
+- [上下文服务](../../server/studio-context-service.js)：范围、当前约束和trace。
 
-当前已有功能仍需真实厂商/媒体、独立质量、延迟、灰度、生产和跨设备验收；本次不调用这些外部服务。可运行仓库检查见[验证指南](docs/TESTING.md)。
+当前已有功能仍需真实厂商/媒体、独立质量、延迟、灰度、生产和跨设备验收；本次不调用这些外部服务。可运行仓库检查见[验证指南](../TESTING.md)。

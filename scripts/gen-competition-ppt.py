@@ -13,7 +13,8 @@ from pptx.enum.shapes import MSO_SHAPE
 # ── 全局配置 ─────────────────────────────────────────────
 SLIDE_W = Inches(13.333)
 SLIDE_H = Inches(7.5)
-OUT_PATH = os.path.join(os.path.dirname(__file__), '..', '腾昇智和_参赛演示_final.pptx')
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'output', 'reports')
+OUT_PATH = os.path.join(OUT_DIR, '腾昇智和_参赛演示_final.pptx')
 
 # 色彩系统
 C_BG       = RGBColor(0x05, 0x0a, 0x14)   # 深空底
@@ -1367,5 +1368,6 @@ add_page_num(slide, 28)
 
 # ── 保存最终文件 ────────────────────────────────────────
 print(f"[OK] all 28 pages done")
+os.makedirs(OUT_DIR, exist_ok=True)
 prs.save(OUT_PATH)
 print(f"[OK] final saved: {OUT_PATH}")

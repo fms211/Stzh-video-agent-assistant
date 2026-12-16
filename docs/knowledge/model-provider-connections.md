@@ -25,7 +25,7 @@
 
 该结构需要替换为真实有效配置，不是可直接复制的网关许可。不要沿用开发机历史DNS/IP。`STZH_ALLOW_PRIVATE_MODEL_URLS` 为部署者主动允许本地模型的另一路策略，按目标环境单独配置，不作为公网连接的默认修复。
 
-模型密文依赖 `STZH_LLM_ENCRYPTION_KEY`；切换数据目录或更换加密材料不会迁移原连接。详见[后端配置](../../BACKEND_SETUP.md)。
+模型密文依赖 `STZH_LLM_ENCRYPTION_KEY`；切换数据目录或更换加密材料不会迁移原连接。详见[后端配置](../guides/backend.md)。
 
 ## 请求生命周期
 

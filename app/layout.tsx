@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import packageInfo from "../package.json";
 import "./globals.css";
 import "./typography.css";
 import "./rounding.css";
@@ -43,7 +44,7 @@ const displayFont = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Stzh·video agent assistant · 1.40",
+  title: "Stzh·video agent assistant · " + packageInfo.version,
   description:
     "AI视频创作工作台：连接模型与Coze、组织角色与工作流、管理项目记忆和创作结果。",
   applicationName: "腾昇智和",

@@ -1,6 +1,6 @@
 # 创意工坊上下文公共层
 
-main源码核对2026-10-02。供离线检查和服务端四模式构建使用；HTTP/SQLite、来源校验、项目笔记、摘要与请求观测已接入，详见[记忆API](../../docs/knowledge/studio-memory-api.md)。阶段4尚未完成，默认shadow。
+本模块为四种创作模式提供上下文选择与离线测试，服务端按账号、项目、会话和来源决定可用记录。默认使用 `shadow` 模式。详见[记忆 API](../../docs/knowledge/studio-memory-api.md)。
 
 [index.cjs](index.cjs)是无数据库、网络和浏览器依赖的纯函数实现，类型在[index.d.cts](index.d.cts)。模式为coze/assistant/workflow/collaboration，旧chat由会话适配映射到assistant。
 
@@ -36,6 +36,6 @@ main源码核对2026-10-02。供离线检查和服务端四模式构建使用；
 node --test test/studio-context.test.js test/studio-retrieval.test.js test/studio-retrieval-corpus.test.js
 ~~~
 
-输入/标签在 `test/fixtures/`。其他server范围、来源与索引检查见[验证指南](../../docs/TESTING.md)。旧本机 `stage4-memory-eval.cjs` 未跟踪，新克隆不提供该脚本。
+样例与标签在 `test/fixtures/`。使用 `node scripts/stage4-memory-eval.cjs` 运行离线样本。接口和存储检查见[测试指南](../../docs/TESTING.md)。
 
-本次仅更新Markdown与静态一致性；真实质量、灰度、新桌面包和生产媒体仍需分别验收。
+真实模型质量和灰度启用需要单独评估。

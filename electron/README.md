@@ -1,6 +1,6 @@
 # 腾昇智和 · Electron桌面源码
 
-main使用Electron35系列与electron-builder，入口[main.js](main.js)，Web/服务端包版本1.40.0。文档核对2026-10-02；新安装包与目标机完整验收仍开放，阶段4未完成。
+桌面端入口为 [main.js](main.js)，使用 Electron 35 和 electron-builder。桌面运行需要单独匹配 SQLite 原生绑定。
 
 ## 结构与前提
 
@@ -13,7 +13,7 @@ Electron启动与Web相同的Express应用、TaskRuntime和WebSocket，服务端
 ~~~bash
 npm ci
 npm --prefix server ci
-npm run build
+npm run build -- --webpack
 ~~~
 
 ## SQLite双ABI
@@ -47,6 +47,6 @@ build脚本会重新构建Web并执行Windows electron-builder，输出到 `dist
 
 ## 配置与限制
 
-源码开发会读取 `server/.env.local`，实际桌面数据目录独立于普通Node服务；相同账号名不代表共享数据库。媒体执行仍需要Coze配置，个人模型密文需要固定加密材料。环境说明见[后端配置](../BACKEND_SETUP.md)。
+源码开发会读取 `server/.env.local`，实际桌面数据目录独立于普通Node服务；相同账号名不代表共享数据库。媒体执行仍需要Coze配置，个人模型密文需要固定加密材料。环境说明见[后端配置](../docs/guides/backend.md)。
 
 桌面服务、安装包、托盘、ABI和手机联动必须在目标环境分别验证。源码测试不能替代安装、重启、数据保留或真实付费媒体检查。本次没有启动Electron、构建新安装包或读取个人数据。
