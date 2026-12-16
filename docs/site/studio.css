@@ -150,6 +150,9 @@ h2 { font-size: clamp(29px,3vw,44px); line-height: 1.3; letter-spacing: -.04em; 
 .caption { justify-content: space-between; margin-top: 18px; column-gap: 32px; color: var(--muted); font-size: 15px }
 .caption p, .feature-intro p, #result-text { text-wrap: balance }
 .caption > span { color: #94a6c7; font-size: 14px; white-space: nowrap }
+.tour-links { display:flex; align-items:center; gap: 0 30px; flex-wrap:wrap; margin-top:12px }
+.tour-links .text-button { margin-top:0 }
+.tour-links span { font-size:13px; color:var(--muted); font-variant-numeric: tabular-nums }
 #lightbox { padding: 0; width: min(95vw, 168vh, 1800px); border: 1px solid var(--line); border-radius: 14px; background: #091322; color: var(--ink); overflow: hidden }
 #lightbox::backdrop { background: #01040bea; backdrop-filter: blur(9px) }
 body:has(dialog[open]) { overflow: hidden }

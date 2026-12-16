@@ -13,6 +13,16 @@
 | 发布版本 | 校验 SHA-256，创建 `vX.Y.Z` 标签和正式 Release | 两个版本化 ZIP 和 `SHA256SUMS.txt` |
 | 部署站点 | 将已核对的产品站产物发布到 GitHub Pages | `github-pages` 环境的站点链接 |
 
+### 操作视频
+
+中英文首页的两张封面分别通往[工坊全流程](https://fms211.github.io/Stzh-video-agent-assistant/watch/workshop/)和[Coze 智能体、知识库与工作流](https://fms211.github.io/Stzh-video-agent-assistant/watch/coze/)。两个播放页按原片章节定位，视频仅在用户播放时加载。
+
+原片保存在 [v1.40.2 Release](https://github.com/fms211/Stzh-video-agent-assistant/releases/tag/v1.40.2)。[视频清单](../site/tours.json)固定了原片的发布标签、章节和 SHA-256，后续应用升版仍可复用。Pages 部署时下载两部 MP4，逐项校验后再与站点文件一起发布。校验失败时检查资产名和摘要，上一版站点继续可用。
+
+本机运行 `npm run site:build` 会生成封面和播放页。如需本地预览原片，可在单独的预览目录复制 `output/pages/` 的内容，并将两部原片按清单命名放到该目录的 `media/` 下，再从这个目录启动静态服务。源码和 Web 业务静态包中只保留各自需要的资源。
+
+### 提交与权限
+
 每个合并提交独立生成对应版本的下载包。工作流在标记最新版本和部署 Pages 前分别核对远端主线，旧版本重跑只处理其自身的发布文件。
 
 PR 构建使用只读仓库权限。只有主线发布作业获得写入 Release 的权限。Pages 部署作业使用独立的 Pages 与 OIDC 权限。发布流程使用 GitHub 提供的临时令牌，站点演示在浏览器本地执行。
@@ -34,7 +44,7 @@ python -m http.server 18741 --bind 127.0.0.1 --directory output/pages
 
 打开 [本机预览](http://127.0.0.1:18741/)。页面源文件在 [docs/site](../site/)，构建器从工坊复用星体渲染模块，并按清单复制界面截图、字体、图标和许可文件。所有站内资源使用相对路径，可在项目子目录下访问。截图使用本地样例，灯塔分镜使用原创 AI 图片。四种创作模式展示预设内容，真实业务工作台仍由应用后端提供。
 
-在 Windows x64 上，先运行 `npm run site:build`，再执行 `npm run site:check`。Playwright 使用独立的无头 Edge 实例，在项目子路径下检查桌面与手机导航、四种模式、分镜播放、复制反馈、下载链接和九个宽度下的页面边界。每个视口的 8 张审阅截图保存在 `output/site-check/`，发布任务只上传下载包和站点文件。
+在 Windows x64 上，先运行 `npm run site:build`，再执行 `npm run site:check`。Playwright 使用独立的无头 Edge 实例，在项目子路径下检查桌面与手机导航、四种模式、分镜播放、复制反馈、下载链接和九个宽度下的页面边界。每个视口的 10 张审阅截图保存在 `output/site-check/`，发布任务只上传下载包和站点文件。
 
 提交代码后，在独立干净检出中运行 `npm run release:verify`、`npm run site:build`、`npm run site:check` 和 `python -X utf8 scripts/package-release.py` 可复现打包。先将 `NEXT_PUBLIC_AGENT_BACKEND_URL` 设为空值。产物保存在 `output/release/`。版本说明优先读取 `docs/releases/vX.Y.Z.md`，没有单独文稿时使用版本名和标准下载说明。
 

@@ -1,10 +1,20 @@
 # 腾昇智和 · AI 短视频导演
 
-[English](README.md)  ·  **[v1.40.1](package.json)**  ·  [在线体验](https://fms211.github.io/Stzh-video-agent-assistant/)  ·  [下载最新版](https://github.com/fms211/Stzh-video-agent-assistant/releases/latest)  ·  [快速启动](#快速启动)  ·  [文档导航](docs/README.md)  ·  [更新记录](更新md/README.md)
+[English](README.md)  ·  **[v1.40.2](package.json)**  ·  [在线体验](https://fms211.github.io/Stzh-video-agent-assistant/)  ·  [下载最新版](https://github.com/fms211/Stzh-video-agent-assistant/releases/latest)  ·  [操作视频](#操作视频)  ·  [快速启动](#快速启动)  ·  [文档导航](docs/README.md)  ·  [更新记录](更新md/README.md)
 
 把一句创意拆成有时长、画面和运镜的分镜表，再跟踪生成任务、查看作品。脚本、参考文件和项目记忆都可以在创意工坊中继续使用。
 
 ![创意工坊，左侧管理会话，中间输入创意，右侧核对创作参数和上下文](docs/images/workshop.jpg)
+
+## 操作视频
+
+| 创意工坊全流程 · 03:26 | Coze 智能体、知识库与工作流 · 02:03 |
+| --- | --- |
+| [![播放创意工坊全流程操作](docs/images/workshop-tour.jpg)](https://fms211.github.io/Stzh-video-agent-assistant/watch/workshop/) | [![播放 Coze 智能体、知识库和四条工作流演示](docs/images/coze-tour.jpg)](https://fms211.github.io/Stzh-video-agent-assistant/watch/coze/) |
+| 从登录、参数抽屉和个性化设置，到分镜、任务中心和创作画廊。 | 从运镜知识库的引用出发，查看混剪、连贯、IP 混剪和角色参考图四条工作流。 |
+| [▶ 在线播放](https://fms211.github.io/Stzh-video-agent-assistant/watch/workshop/) · [下载 MP4](https://github.com/fms211/Stzh-video-agent-assistant/releases/download/v1.40.2/stzh-workshop-tour.mp4) | [▶ 在线播放](https://fms211.github.io/Stzh-video-agent-assistant/watch/coze/) · [下载 MP4](https://github.com/fms211/Stzh-video-agent-assistant/releases/download/v1.40.2/stzh-coze-tour.mp4) |
+
+点击封面进入播放页，再从章节列表跳到感兴趣的部分。两部视频均为 1080p，内嵌中文字幕，无音轨。
 
 ## 从一句话到三镜分镜表
 

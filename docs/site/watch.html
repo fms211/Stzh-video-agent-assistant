@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#060b17">
+  <title>{{title}} · 腾昇智和</title>
+  <meta name="description" content="{{summary}}">
+  <meta property="og:title" content="{{title}} · 腾昇智和">
+  <meta property="og:image" content="{{site}}images/{{id}}-tour.jpg">
+  <link rel="canonical" href="{{site}}watch/{{id}}/">
+  <link rel="icon" href="../../images/stzh.png">
+  <link rel="stylesheet" href="../../studio.css">
+  <link rel="stylesheet" href="../../watch.css">
+  <script type="module" src="../../watch.js"></script>
+</head>
+<body>
+  <header class="shell nav">
+    <a class="brand" href="../../"><img src="../../images/stzh.png" alt="" width="40" height="40">腾昇智和</a>
+    <a class="back" href="../../#workshop">{{icon:ArrowLeft}} 工坊实景</a>
+  </header>
+  <main class="shell">
+    <div class="movie-heading">
+      <div>
+        <h1>{{title}}</h1>
+        <p>{{duration}} · 1080p · 中文字幕 · 无音轨</p>
+      </div>
+      <a class="button glass" href="{{download}}">{{icon:Download}} 下载 MP4</a>
+    </div>
+    <div class="cinema">
+      <div class="player">
+        <video controls playsinline preload="none" width="1920" height="1080" aria-label="{{title}}" poster="../../images/{{id}}-tour.jpg" src="../../media/{{file}}">
+          <track kind="metadata" srclang="zh-CN" src="../../{{id}}.zh-CN.vtt" label="同步字幕">
+          <a href="{{download}}">下载完整视频</a>
+        </video>
+        <button type="button" id="start" hidden>{{icon:Play}} 播放视频</button>
+      </div>
+      <aside aria-label="视频章节">
+        <div class="chapter-list">
+          <h2>章节 <span>{{count}}</span></h2>
+          <ol>{{chapters}}</ol>
+        </div>
+      </aside>
+      <p id="caption">{{summary}}</p>
+      <a class="next-film" href="../{{otherId}}/">{{icon:Clapperboard}} {{otherTitle}} {{icon:ArrowRight}}</a>
+    </div>
+    <p class="failure" role="status" hidden>视频暂时无法在线播放，可<a href="{{download}}">下载 MP4</a> 后观看。</p>
+  </main>
+</body>
+</html>
