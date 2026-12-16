@@ -4,13 +4,13 @@
 
 [简体中文](README.zh-CN.md) · **Version 1.40** · [Historical release and acceptance notes](docs/releases/v1.40.en.md)
 
-Stzh brings prompts, reference files, model connections, project memory, roles and results together for short-video and AIGC creators. **Web phase four is still in development and experience refinement; 1.40 is a milestone, not the end of Web development.** Phase five mobile work follows completion of Web functionality, interaction, visual polish and security, plus user acceptance. Local build, focused regression and visual smoke checks have resumed; uncovered cases remain explicit below.
+Stzh brings creative briefs, reference files, project memory and production results together for short-video creators. The `fms688/v1.40` branch includes four agent appearances, orbit rings that follow the conversation, a pinnable parameter drawer and improved workflow recovery. [Update and verification notes](更新md/2026-12-16-01-工坊与工作流同步复测.md)
 
-![1.40 creative workspace](docs/releases/images/v1.40/current-web/welcome.jpg)
+![October 2026 preview of the 1.40 workspace](docs/releases/images/v1.40/current-web/welcome.jpg)
 
 ## Features: what you can do
 
-- **Coze creation:** choose style, camera movement, duration and aspect ratio; attach references, associate projects and memory, track server tasks, restore history, retry and export. The observation card expands into a conversation supporting Markdown, code, tables and media results.
+- **Coze creation** supports style, camera movement, duration, aspect ratio, reference files, project memory, task tracking, history recovery, retries and export. The parameter drawer retracts after about five seconds of inactivity. Hover, click or use the keyboard to reopen it, or pin it for continuous access. Conversations display Markdown, code, tables and media.
 - **Single assistant:** discuss ideas and refine prompts with your own model connection; retain history, summaries and drafts, inspect request context and export Markdown.
 - **Workflows and research:** creative, optimization, research and script chains with step results and recovery records. Style research starts with a plan for confirmation; a separate workbench retains sources, execution and reports. Project plugins can contribute tools and workflows.
 - **Role collaboration:** select a project, role team and economy/standard/deep budget; discuss and review a brief, edit the final instruction and hand it to Coze. Role cards contain prompts, capabilities, default models and enabled states; runs retain history.
@@ -20,11 +20,11 @@ Stzh brings prompts, reference files, model connections, project memory, roles a
 - **Statistics and gallery:** daily/weekly/monthly successful-media trends and activity calendar; image/video filtering, existing result preview and download. Text-only tasks do not count as media; old playback depends on source URL availability.
 - **Plugins:** discovery, source installation, permissions, account library, project activation and recovery diagnostics. System-trusted registrations and account packages are distinct; third-party integrations require their own configuration and checks.
 - **History retention:** automatic cleanup is off by default. When explicitly enabled, it removes only expired conversations for the current account, protecting the current conversation and unfinished-task records. Works, memories, research and collaboration records remain; offline or unconfirmed workflow sessions are retained.
-- **Appearance:** themes, wallpapers, liquid glass, orbit rings with a mouse-responsive galaxy, adjustable border glow, glass-cube waiting animations with color/timing controls, rounded switches and consistent typography. Reduced motion/transparency and keyboard focus recovery are supported. 1.40 adds silver title highlights, in-place expansion and state glow.
+- **Appearance** includes four agent designs and orbit rings that track the conversation area. Adjust orbit colors and motion, glass surfaces, wallpaper and typography. Keyboard focus recovery and reduced motion settings are available.
 
 ## Feature screenshots
 
-These **23 captures show the current working tree on 2026-10-03**, using an isolated demo database without private original-account data. Prewritten conversations, roles, tasks and the existing brand icon demonstrate interfaces; **no models or media generation were called**. Still images do not replace animation, device or end-to-end acceptance. [Per-image scope and actual dimensions](docs/releases/images/v1.40/current-web/README.md) · [October 1 release-image archive](docs/releases/images/v1.40/features/README.md).
+These 23 screenshots show the isolated demo from October 3, 2026. They use sample conversations, roles and tasks. The December branch adds the new motion and parameter drawer. [Screenshot details and dimensions](docs/releases/images/v1.40/current-web/README.md) · [October 1 archive](docs/releases/images/v1.40/features/README.md)
 
 <details open>
 <summary>Creation: four modes, research plans and collaboration results</summary>
@@ -91,7 +91,7 @@ All direct dependencies and exact versions: [Web](package.json), [server](server
 
 ## Clone, configure and run
 
-Current phase-four setup uses the draft development branch below; main retains the published milestone. Requires Git and npm; **Node.js 22.18+ is recommended** (clean-clone acceptance uses 25.9.0 on Windows; other environments remain unverified); Python is only needed for RAG. SQLite is a native dependency: installation may require a matching Node/platform toolchain.
+Use Git and npm with Node.js 22.18 or later. Verification used Node.js 25.9.0 on Windows x64. The SQLite dependency needs a native binding that matches your Node.js version and platform. Installation may require compiler tools. Python is optional for RAG.
 
 ```bash
 git clone --branch fms688/v1.40 https://github.com/fms211/Stzh-video-agent-assistant.git
@@ -168,7 +168,7 @@ RAG listens on 5000; set backend `STZH_RAG_URL=http://127.0.0.1:5000` when neede
 npm run electron:dev
 # Windows: prepare the Electron-ABI SQLite binding before packaging
 npm run electron:build
-# Mobile source; phase five is not accepted
+# Existing mobile source; further development is indefinitely deferred
 cd Tszh-App
 npm ci
 npm start
@@ -180,9 +180,11 @@ Electron requires a matching SQLite binding under server/native/electron-v<ABI>/
 
 ## Development status, checks and remaining work
 
+**December 16, 2026** · A clean export of the proposed Git tree passed 748 frontend and 397 server tests with `npm run test:p0` after installation from both lockfiles. The Webpack build and TypeScript checks passed. ESLint reported 0 errors and 164 warnings. [Resources, verification and rollback](更新md/2026-12-16-01-工坊与工作流同步复测.md)
+
 **2026-10-04:** History cleanup now rejects late message/list/upload responses. Main's technical guides have been reconciled into the development branch; draft PR #1 has no merge conflict and remains unmerged. Ordinary frontend/backend review and a developer handoff are provided. The formal security-plugin report failed to seal and is not an acceptance result.
 
-| Latest check | Actual scope/result |
+| Dated 2026-10-04 check | Actual scope/result |
 |---|---|
 | Focused regression | **43/43 passed**, including five deletion-race cases; no new full-suite claim |
 | Build | Production and same-origin Webpack preview builds passed; the initial default build contained a development API URL and was not deployed |
@@ -194,8 +196,9 @@ Electron requires a matching SQLite binding under server/native/electron-v<ABI>/
 
 Earlier test counts and wider theme/text checks retain their dated scope in [batch61](更新md/2026-10-04-61-工作流排版与天气凭据保护.md) and the historical release notes. Reproduce with `npm run build -- --webpack`, `npm run test:p0`, or `npm --prefix server test`. Read-only smoke needs a separately prepared local environment and test credentials: [validation guide](docs/TESTING.md). Do not run it against a production service with media execution enabled.
 
-- **Still open:** real provider discovery, Coze permissions/quota and third-party tools; default memory shadow, independent answer-quality checks and enforce rollout; physical touch/IME/native text scaling and uncovered UI states;15 high tooling audit entries, legacy weather-key revocation, production/Electron/mobile delivery and user acceptance. Phase four remains in progress.
-- **Media history:** the user confirms two earlier montage chains generated successfully and coherent mode worked in the underlying Coze service. The later run lacked quota; this is not evidence of a broken feature. Those outcomes were not reverified this round. Gallery records, link validity and playback require separate checks. Video and paid-media calls remain excluded.
+- **Project scope** covers the local Web and non-Coze functionality accepted on October 10, 2026. Later work includes validating Coze and video generation, integrating individual and collaborative creation, and improving plugins. New Electron installers were cancelled and mobile work is deferred.
+- **Runtime scope** uses `shadow` memory by default. Live providers, third-party tools, physical mobile devices and metered media generation require separate validation.
+- **Optional resources** include local font packs and the Windows service profile. New installations can use system fonts and the standard Web and server commands above. [Local prerequisites](更新md/2026-12-16-01-工坊与工作流同步复测.md)
 
 ## Source map and licensing
 
