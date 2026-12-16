@@ -30,4 +30,5 @@ Web 和服务端的当前版本见[根清单](../package.json)与[服务端清�
 - [1.40 发布说明](releases/v1.40.zh-CN.md)与[英文版](releases/v1.40.en.md)保留发布当时的范围。[10 月工坊截图](releases/images/v1.40/current-web/README.md)可用于对照旧界面。
 - [旧版截图、报告、课件与开发记录](archive/README.md)按资料类型归档。[技术交接](handoffs/)和[审查记录](reviews/)按日期保存。
 - [历史研究](research/)与[阶段计划](superpowers/plans/)保留当时的目标与假设。部分记录会引用本机生成的 `output/` 文件，当前验证命令见[测试指南](TESTING.md)。
+- [Hello Agents 参考资料](https://github.com/fms211/hello-agents-fms/tree/82840f0339a51337cb847f7e224d33a072138f93)是可选子模块。需要查阅时，在干净检出中执行 `git submodule update --init -- hello-agents-fms`。常规 Web 启动直接使用本仓库的实现。
 - [第三方声明](third-party-notices/)与[资源许可证](../public/licenses/)列出相关组件和素材的归属。
