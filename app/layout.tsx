@@ -7,6 +7,15 @@ import "./studio-context-ui.css";
 import "./squish-switch.css";
 import "./coze-dialogue.css";
 import "./liquid-material.css";
+import "./visuals/workspace.css";
+import "./visuals/controls.css";
+import "./visuals/modules.css";
+import "./visuals/interface.css";
+import "./visuals/motion.css";
+import "./visuals/entry.css";
+import "./visuals/light-studio.css";
+import "./visuals/liquid-optics.css";
+import "./visuals/parameter-drawer.css";
 import ServiceWorkerRegister from "./components/ServiceWorkerRegister";
 import LayerStack from "./components/LayerStack";
 import ClientProviders from "./ClientProviders";
@@ -68,6 +77,8 @@ export default function RootLayout({
   return (
     <html
       lang="zh-CN"
+      data-studio-finish=""
+      data-studio-free=""
       className={`${geistSans.variable} ${geistMono.variable} ${displayFont.variable} h-full antialiased`}
     >
       <body className="relative isolate min-h-full flex flex-col bg-background text-foreground font-sans">

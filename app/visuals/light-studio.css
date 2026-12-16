@@ -1,0 +1,273 @@
+/* 光源只服务于当前动作。对话内容与鼠标、键盘的命中区都留在轨道上方。 */
+:root {
+  --light-ease:cubic-bezier(.16,.82,.28,1);
+  --light-soft:color-mix(in srgb,var(--glow-cool) 13%,transparent);
+  --light-active:color-mix(in srgb,var(--glow-warm) 17%,transparent);
+  --light-ink:var(--foreground,#e8effa);
+  --light-note:var(--foreground-muted,#b8c8df);
+  --light-tint:var(--glow-warm-soft,#ffd38c);
+  --light-sheet:color-mix(in srgb,var(--space-panel) 92%,#162447);
+  --light-stroke:color-mix(in srgb,var(--glow-cool) 22%,transparent);
+}
+:root[data-studio-free] .product-shell:has(.cws-workspace) .product-shell__orbits .orbit-rings {
+  opacity:calc(var(--orbit-opacity,.55)*var(--orbit-gain,1)*.72)!important;
+  mask-image:radial-gradient(ellipse min(33vw,312px) 168px at center,#0002,#0006 71%,#000);
+}
+:root[data-studio-free] .product-shell:has(.cws-workspace[data-creative-mode=coze] [data-phase=idle]) .product-shell__orbits .orbit-rings {
+  opacity:calc(var(--orbit-opacity,.55)*var(--orbit-gain,1)*.95)!important;
+  mask-image:radial-gradient(ellipse 226px 102px at center,#0003,#0006 65%,#000);
+}
+:root[data-studio-free] .product-shell:not(:has(.cws-workspace)) .orbit-rings {
+  opacity:calc(var(--orbit-opacity,.55)*var(--orbit-gain,1)*.31)!important;
+}
+.orbit-rings[data-still=true] .orbit-ring-inner {animation:none!important}
+:root[data-studio-free] body .product-shell .cws-workspace .coze-dialogue-surface[data-surface=open],
+:root[data-studio-free] body .product-shell .cws-workspace .coze-dialogue-surface[data-surface=open] > .coze-dialogue {
+  background:transparent!important;
+  border:0!important;border-radius:0!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+}
+:root[data-studio-free] body .product-shell .coze-dialogue-surface[data-surface=open]::before,
+:root[data-studio-free] body .product-shell .coze-dialogue-surface[data-surface=open]::after {content:none!important}
+:root[data-studio-free] body .product-shell .cws-workspace .coze-dialogue-stage:has([data-phase=active])::before {
+  background:radial-gradient(ellipse 65% 72% at 50% 54%,color-mix(in srgb,var(--space-deep) 73%,transparent) 12%,transparent 93%);
+}
+:root[data-studio-finish] .product-shell .coze-dialogue-surface .coze-dialogue {
+  & .core-switch{
+    display:inline-flex;align-items:center;justify-content:center;
+    gap:9px;min-height:32px;max-width:100%;background:transparent;
+    color:var(--cold-text,#a8d4ff);border:0;padding:3px 9px;letter-spacing:.025em;
+    border-radius:8px;cursor:pointer;line-height:1.55;
+  }
+  & .core-switch:hover {background:var(--light-soft);color:var(--light-ink)}
+  & .core-switch svg {transition:transform .16s var(--light-ease)}
+  & .core-switch:hover svg {transform:translateY(2px)}
+  & .core-switch:focus-visible {outline-offset:-2px}
+  & .coze-context-toolbar {flex-wrap:wrap;gap:8px;min-width:0}
+  & .coze-context-toolbar .coze-context-trigger {flex:0 1 auto;min-width:0}
+  & .coze-context-trigger--project {max-width:42%}
+  & .active-core-switch {color:var(--cold-text);max-width:170px}
+  & .chat-messages {scroll-padding-block:15px}
+  & .msg-agent {text-shadow:0 1px 6px #030818,0 0 14px #030818b3}
+  & .chat-viewport {scroll-padding-top:20px}
+  & .coze-task-status {width:fit-content;max-width:100%;position:relative}
+  & .coze-task-status::after {content:"";position:absolute;inset:-7px -22px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse,var(--pulse-tone,var(--light-soft)),transparent 70%);opacity:.13}
+  & .run-step__elapsed {font-variant-numeric:tabular-nums}
+}
+.coze-dialogue[data-light-state=queued] {--pulse-tone:#e9b979}
+.coze-dialogue[data-light-state=running] {--pulse-tone:#6fbaff}
+.coze-dialogue[data-light-state=completed] {--pulse-tone:#7ce5c3}
+.coze-dialogue[data-light-state=paused] {--pulse-tone:#ffce85}
+.coze-dialogue[data-light-state=failed] {--pulse-tone:#ff9277}
+:root[data-studio-finish] body .product-shell .coze-dialogue[data-light-state=completed] .is-current-turn .run-summary__count {color:#97e5ca}
+:root[data-studio-finish] .coze-dialogue[data-light-state=paused] .coze-task-status {color:#ffd599}
+:root[data-studio-finish] .product-shell .coze-dialogue .is-current-turn .coze-message-error {background:#341c28b0;color:#ffd1c7;border:0}
+@media (min-width:840px) and (min-height:760px) {
+  :root[data-studio-finish] body .product-shell .cws-studio .cws-studio__content:has(.light-studio) {
+    scroll-padding-top:208px;
+    & .light-showcase {
+      position:sticky;top:0;z-index:2;
+      box-shadow:0 -28px 0 0 var(--space-panel),0 10px 16px #03091e80;
+    }
+  }
+}
+.light-section-heading,.light-studio-head,.light-row,.light-flags {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.preview-pause {display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--light-note)}
+.preview-pause:hover {background:var(--light-soft)}
+:root[data-studio-finish] body .product-shell .cws-studio .light-studio {
+  display:grid;gap:15px;min-width:0;
+  & h3,& p {margin:0}
+  & .light-studio-head {align-items:center;flex-wrap:wrap}
+  & .light-studio-head p {margin-top:4px;color:var(--light-note)}
+  & .light-studio-head button {flex:none;min-height:40px}
+  & h4 {display:inline-flex;align-items:center;gap:8px;margin:0;font-size:var(--text-body-size);line-height:1.5;font-weight:600}
+  & h4 svg {color:var(--light-tint);stroke-width:1.55}
+  & .light-section-heading {min-height:29px;margin-top:3px}
+  & .light-section-heading:nth-of-type(n+3) {margin-top:8px}
+  & .light-showcase {position:relative;isolation:isolate;height:184px;overflow:hidden;border-radius:15px;background:radial-gradient(ellipse 65% 88% at 66% 50%,#162440,#040b18),var(--space-deep)}
+  & .light-showcase::before {content:"";position:absolute;inset:0;opacity:.36;background:radial-gradient(circle at center,#b5d1ff .7px,transparent 1.1px) 8px 11px/79px 63px,radial-gradient(circle at center,#ffe8bd .6px,transparent 1px) 2px 4px/123px 89px}
+  & .agent-preview {position:absolute;inset:0 0 0 23%}
+  & .agent-preview canvas {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:280px;height:197px;max-width:none;mix-blend-mode:screen;pointer-events:none}
+  & .agent-preview {mask-image:linear-gradient(transparent,#000 10%,#000 89%,transparent)}
+  & .agent-preview-ring {position:absolute;aspect-ratio:1;left:50%;top:50%;border-radius:50%;border-style:solid;pointer-events:none;box-shadow:0 0 17px color-mix(in srgb,currentColor 48%,transparent);max-width:none}
+  & .agent-preview-ring i {position:absolute;inset:0;animation:agent-sweep 7s linear infinite}
+  & .agent-preview-ring i::after {content:"";position:absolute;top:-3px;left:50%;width:10px;height:9px;border-radius:50%;background:#f1f7ff;box-shadow:0 0 8px 5px currentColor,0 0 21px 11px currentColor}
+  & .light-caption {display:flex;gap:7px;flex-direction:column;position:absolute;left:19px;top:50%;transform:translateY(-50%);max-width:27%;text-shadow:0 1px 9px #010914;pointer-events:none}
+  & .light-caption b {font-size:var(--text-heading-size);color:#f3f6ff}
+  & .light-caption span {font-size:var(--text-caption-size);color:#c0d0e9;line-height:1.7;text-wrap:pretty}
+  & .preview-pause {position:absolute;right:8px;top:8px;background:#15233dbb}
+  & .agent-choices,& .light-options {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  & :is(.agent-choices,.light-options) button {min-height:43px;display:flex;align-items:center;justify-content:center;gap:8px;position:relative;border-radius:11px;background:var(--detail-inset,#081225);color:var(--copy-note);padding:7px 5px;font-size:var(--text-label-size);line-height:1.5;cursor:pointer}
+  & .agent-choices button {min-height:56px;font-weight:510}
+  & :is(.agent-choices,.light-options) button:hover {background:var(--light-soft);color:var(--light-ink)}
+  & :is(.agent-choices,.light-options) button[aria-pressed=true] {box-shadow:none;background:var(--light-active);color:var(--light-tint)}
+  & .agent-glyph {position:relative;display:block;flex:none;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 32% 22%,#edfbff 1%,#93cdff 24%,#28529d 57%,#0c1845 75%,#f6b873)}
+  & .agent-glyph.shape-0 {background:radial-gradient(#a1e2ff 1px,transparent 1.65px) center/4px 4px,#1a3765}
+  & .agent-glyph.shape-1 {background:radial-gradient(#020919 38%,#ffd59c 47%,#d87949 51%,#423857 65%,#130f1a)}
+  & .agent-glyph.shape-2 {background:radial-gradient(ellipse at 71% 64%,#21316b 2%,#7352b0 23%,#5b9dd7 44%,#e2fcff 74%,#7fabea)}
+  & .agent-glyph:is(.shape-1,.shape-3)::before {content:"";position:absolute;inset:8px -5px;border:1px solid #ffdda9;border-radius:50%;transform:rotate(-22deg)}
+  & .mix-orbits {padding:5px 10px;display:flex;align-items:center;gap:7px;color:var(--cold-text);border-radius:9px;min-height:38px;font-size:var(--text-label-size)}
+  & .mix-orbits:hover {background:var(--light-soft)}
+  & .light-row {justify-content:flex-start;flex-wrap:wrap;gap:8px 16px;color:var(--copy-normal);font-size:var(--text-label-size)}
+  & .palette-choices {display:flex;align-items:center}
+  & .palette-choices button {position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
+  & .palette-choices i {display:block;width:24px;height:24px;border-radius:50%;transition:transform .12s var(--light-ease)}
+  & .palette-choices button:hover i {transform:scale(1.08)}
+  & .palette-choices button[aria-pressed=true] i {outline:1px solid var(--light-tint);outline-offset:4px}
+  & .palette-choices svg {position:absolute;color:#0c1423;stroke-width:2.7}
+  & .chosen-tone {color:var(--copy-note)}
+  & .light-flags {flex-wrap:wrap;justify-content:flex-start;column-gap:29px}
+  & .light-flags label {font-size:var(--text-label-size);min-height:38px}
+  & .light-ranges {display:grid;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  & .light-motion {justify-content:space-between}
+  & .light-motion .light-options {grid-template-columns:repeat(3,minmax(72px,1fr))}
+  & .light-muted {color:var(--light-tint)}
+  & .light-note {color:var(--light-note)}
+  & button:focus-visible {outline:2px solid var(--cold-text,#94caff);outline-offset:2px}
+}
+@keyframes agent-sweep {to{transform:rotate(360deg)}}
+
+/* 对话区保留左右对齐。发言以细光标记归属，正文从标题下方滚动。 */
+:root[data-studio-finish] body .product-shell .coze-dialogue-surface .coze-dialogue {
+  & .msg-user {border:0;border-radius:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--glow-cool) 11%,transparent));box-shadow:inset -2px 0 #8bc4ff9c;padding:8px 13px;line-height:1.65}
+  & .chat-viewport {mask-image:linear-gradient(transparent,black 11px,black calc(100% - 9px),transparent)}
+}
+:root[data-studio-finish] .product-shell .cws-workspace #workshop-parameters[hidden] {display:none!important}
+:root[data-studio-finish] .product-shell .mobile-parameter-toggle {
+  display:flex;gap:10px;flex:none;min-height:44px;align-items:center;text-align:left;
+  padding:4px 12px;background:color-mix(in srgb,var(--space-panel) 83%,transparent);border:1px solid transparent;border-radius:12px;
+  color:var(--light-ink);font-size:var(--text-label-size);min-width:0;
+  & span:first-child {flex:none;font-weight:620}
+  & span+span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:right;color:var(--light-note)}
+  & svg {flex:none}
+  &[aria-expanded=true] svg {transform:rotate(180deg)}
+}
+:root[data-studio-finish] .product-shell .inspector-signal {
+  --signal-ink:#a4ceff;
+  &[data-phase=completed]{--signal-ink:#8ce3c9}
+  &[data-phase=paused],&[data-phase=queued],&[data-phase=interrupted]{--signal-ink:#ffd28b}
+  &[data-phase=failed]{--signal-ink:#ffb39d}
+  &[data-phase=cancelled]{--signal-ink:#b8c5d7}
+  & .cws-inspector__status{display:flex;align-items:center;gap:9px;min-height:42px;background:color-mix(in srgb,var(--signal-ink) 8%,transparent);color:var(--signal-ink);border-radius:12px}
+  & .cws-inspector__status::before{content:"";display:block;margin:0;background:currentColor;width:6px;height:6px;flex:none;border-radius:50%;box-shadow:0 0 8px currentColor}
+  & .cws-inspector__status b {margin-left:auto;font-variant-numeric:tabular-nums}
+  & .inspector-track {position:relative;height:3px;border-radius:3px;margin:7px 10px 0;background:#a4ceff16}
+  & .inspector-track i {display:block;position:relative;height:100%;border-radius:3px;background:var(--signal-ink);box-shadow:0 0 9px color-mix(in srgb,var(--signal-ink) 60%,transparent)}
+}
+:root[data-light-feedback=full] .inspector-track i {transition:width .42s var(--light-ease)}
+:root[data-light-feedback=full] .inspector-signal[data-phase=running] .inspector-track i::after {
+  content:"";position:absolute;width:6px;height:5px;right:0;top:-1px;background:white;border-radius:50%;box-shadow:0 0 9px #dcfaff;
+}
+:root[data-light-feedback=off] .action-spark,
+:root[data-light-feedback=off] .orbit-flight,
+:root[data-light-feedback=soft] .orbit-flight {display:none}
+.orbit-flight {
+  opacity:0;
+  width:7px;height:7px;position:absolute;left:-3.5px;top:-3.5px;border-radius:50%;z-index:20;pointer-events:none;
+  background:#fff5dd;box-shadow:0 0 5px 2px currentColor,0 0 19px 8px currentColor;
+}
+:root .product-shell:has(.coze-dialogue[data-light-state=paused]) .orbit-ring-inner {animation-play-state:paused!important}
+.action-spark {
+  width:38px;height:38px;position:fixed;z-index:var(--z-max,100);
+  margin:-19px 0 0 -19px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,color-mix(in srgb,var(--spark-color) 75%,transparent),transparent 57%);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--spark-color) 76%,transparent),0 0 12px color-mix(in srgb,var(--spark-color) 35%,transparent);
+}
+@keyframes light-arrive {from{opacity:.18;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes light-haze {from{opacity:0}25%{opacity:.84}to{opacity:0}}
+@keyframes light-thread {from{transform:translateX(-110%);opacity:0}20%{opacity:1}to{transform:translateX(120%);opacity:0}}
+@keyframes light-rest {0%,100%{opacity:.35}50%{opacity:.96}}
+@keyframes light-switch {from{opacity:.4;transform:translateX(-7px)}to{opacity:1;transform:none}}
+@keyframes light-reply {from{color:#92d8ff;text-shadow:0 0 16px #74b5ee8c}to{color:inherit;text-shadow:inherit}}
+@keyframes light-failure {0%,100%{box-shadow:0 0 0 transparent}38%{box-shadow:0 0 22px #ff927731}}
+:root[data-studio-finish] .coze-dialogue .core-switch:focus-visible {outline:2px solid #9dceff;outline-offset:-2px}
+@media(prefers-reduced-motion:no-preference) {
+  :root[data-light-feedback=full] {
+    & .coze-dialogue[data-light-state=sending] .coze-message-group--user:last-of-type .msg-user,
+    & .coze-dialogue .coze-message-group--user .msg-user {animation:light-arrive .2s var(--light-ease)}
+    & .coze-dialogue[data-light-state=completed] .is-current-turn .msg-agent {animation:light-arrive .28s var(--light-ease)}
+    & .coze-dialogue[data-light-state=completed] .is-current-turn .msg-agent :is(p,h3):first-child {animation:light-reply 1.05s var(--light-ease)}
+    & .coze-dialogue[data-light-state=failed] .is-current-turn .coze-message-error {animation:light-failure .82s var(--light-ease)}
+    & .coze-dialogue[data-light-state=queued] .coze-task-status::after {animation:light-rest 2.2s ease-in-out infinite}
+    & .task-card.status-running .task-card__progress > i,
+    & .task-detail:has(.status-running) .task-detail__progress i,
+    & .run-step[data-step=now] {position:relative;overflow:hidden}
+    & .task-card.status-running .task-card__progress > i::after,
+    & .task-detail:has(.status-running) .task-detail__progress i::after,
+    & .run-step[data-step=now]::after {content:"";position:absolute;pointer-events:none;inset:0;background:linear-gradient(105deg,transparent 25%,#c6e6ff7a 51%,transparent 73%);animation:light-thread 1.8s cubic-bezier(.27,.62,.33,1) infinite}
+    & .run-step[data-step=now]::after {background:linear-gradient(108deg,transparent,#88bfff23,transparent)}
+    & .task-card.status-queued .task-card__icon {animation:light-rest 2.4s ease-in-out infinite}
+    & .model-center__tab.is-active svg,& .pc__subnav-btn.is-active svg,& .cws-studio__nav-item.is-active svg {filter:drop-shadow(0 0 5px #ffb65261)}
+    & .cws-studio .cws-studio__content>div:not(.cws-glass), & .cws-studio .cws-studio__content>section {animation:light-arrive .18s var(--light-ease)}
+    & :is(.stats-tab.active,.gallery-filter-btn.active,.model-center__tab.is-active,.pc__subnav-btn.is-active,.nav-tab.active,.cws-composer__tab.is-active) {
+      text-shadow:0 0 14px color-mix(in srgb,var(--glow-warm) 50%,transparent)
+    }
+    & .stats-dashboard .frequency-plot__bars button:is(:hover,:focus-visible) {filter:drop-shadow(0 0 7px #74bfff61)}
+    & :is(.gallery-media,.role-list article,.provider-list article,.task-card,.agent-choices button) {
+      transition:box-shadow .22s var(--light-ease),background-color .18s var(--light-ease),color .15s var(--light-ease)
+    }
+    & .task-card.is-selected, & .gallery-media:focus-visible {box-shadow:inset 0 0 18px #85c3ff14,0 0 21px #84bbff1c}
+    & .creative-select__option[data-selected]::after {filter:drop-shadow(0 0 4px #ffc47780)}
+    & :is(.studio-assistant,.collab-panel) :is(.studio-message--assistant,.wf-card.done,.collab-result) {animation:light-arrive .21s var(--light-ease)}
+  }
+  :root:not([data-light-feedback=off]) .product-shell :is(button,[role=tab],a,input,textarea):focus-visible {outline:2px solid #98cfff;outline-offset:-2px}
+  :root:not([data-light-feedback=off]) .product-shell :is(.chat-input-capsule,.studio-composer):focus-within {box-shadow:0 0 18px color-mix(in srgb,var(--glow-cool) 15%,transparent)}
+}
+@media (max-width:920px){
+  :root[data-studio-finish] body .product-shell .cws-studio .light-studio {
+    & .agent-choices {grid-template-columns:repeat(2,minmax(0,1fr))}
+    & .agent-choices button {min-height:48px}
+  }
+}
+@media (max-width:700px){
+  :root[data-studio-finish] body .product-shell .cws-studio .light-studio {
+    gap:12px;
+    & .light-showcase {height:178px}
+    & .agent-preview {inset:0 0 25px}
+    & .agent-preview canvas {width:236px;height:166px}
+    & .light-caption {inset:auto 0 0;transform:none;max-width:100%;padding:12px 10px 8px;background:linear-gradient(transparent,#061026);align-items:center}
+    & .light-caption b {font-size:var(--text-label-size)}
+    & .light-caption span {display:none}
+    & .light-studio-head > div {flex:1;min-width:155px}
+    & .light-studio-head button {min-height:44px;padding:5px 8px}
+    & .light-row {gap:7px}
+    & .palette-choices button {width:38px}
+    & .light-flags {gap:6px 14px}
+    & .light-options button {font-size:var(--text-caption-size);min-height:44px}
+    & .light-ranges {grid-template-columns:minmax(0,1fr)}
+    & .light-motion .light-options {grid-template-columns:repeat(3,1fr);width:100%}
+  }
+}
+@media(max-width:850px){
+  :root[data-studio-finish] body .product-shell .coze-dialogue-surface .coze-dialogue {
+    & .coze-context-toolbar {gap:5px;padding:0}
+    & .coze-context-trigger {padding:4px 8px}
+    & .coze-context-trigger--project {flex:1 1 96px;max-width:48%}
+    & .active-core-switch {max-width:114px}
+  }
+}
+@media(max-width:570px){
+  :root[data-studio-finish] body .product-shell .coze-dialogue-surface[data-phase=active] .coze-dialogue {
+    & .active-core-switch {width:30px;padding-inline:3px;flex:none;gap:0}
+    & .active-core-switch > span {display:none}
+    & .active-core-switch::before {content:"";width:14px;height:14px;background:radial-gradient(at 32% 30%,#effaff,#5a96ec 45%,#f9bc70);border-radius:50%}
+    & .active-core-switch svg {display:none}
+    & .coze-context-trigger--project {min-width:0;flex:1 1 64px}
+    & .coze-context-export {width:34px;min-width:0;padding:5px}
+  }
+}
+@media(max-height:680px) and (max-width:700px) {
+  :root[data-studio-finish] .product-shell .coze-dialogue-surface .coze-dialogue .core-switch {min-height:22px;padding-block:0}
+}
+@media (forced-colors:active){
+  .action-spark,.agent-preview-ring {display:none}
+  .light-studio [aria-pressed=true] {outline:2px solid Highlight}
+}
+@media (prefers-reduced-motion:reduce){
+  .action-spark,.orbit-flight {display:none}
+  .orbit-track,.orbit-ring-inner {transition:none!important}
+  .light-studio * {animation:none!important;transition:none!important}
+}
+
+@media(max-width:680px){.coze-context-toolbar .task-phase-control>span{display:none}}

@@ -10,6 +10,9 @@
 import { Activity, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { motion } from "motion/react";
+import type { WorkspaceView } from "@/app/lib/workspace-view";
+import type { SubmissionReceipt } from "@/app/lib/composer-attachments";
+import { useSelectionIndicator } from "@/app/visuals/InteractionFeedback";
 import ChatInput from "./ChatInput";
 import { LiquidGlassSurface } from "./LiquidGlassSurface";
 import { useAuth } from "./AuthProvider";
@@ -31,6 +34,10 @@ const ModelAssistantPanel = dynamic(loadModelAssistantPanel, { ssr: false });
 const CollaborativeRunPanel = dynamic(loadCollaborativeRunPanel, { ssr: false });
 
 type Props = {
+  viewState?: WorkspaceView;
+  pendingFiles?: File[];
+  onPendingChange?: (files: File[]) => void;
+  receipt?: SubmissionReceipt | null;
   mode: CreativeWorkspaceMode;
   onModeChange: (mode: CreativeWorkspaceMode) => void;
   accessMode: AccessMode;
@@ -66,6 +73,7 @@ const MODE_LABELS: Record<CreativeWorkspaceMode, string> = {
 
 export function UnifiedCreativeComposer({
   mode,
+  viewState, receipt, pendingFiles, onPendingChange,
   onModeChange,
   accessMode,
   onAuthRequired,
@@ -88,6 +96,7 @@ export function UnifiedCreativeComposer({
   const { user } = useAuth();
   const signedIn = Boolean(user);
   const { reducedMotion } = useCreativeMotion();
+  const tabTrack = useSelectionIndicator(mode);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const previousModeRef = useRef(mode);
   const direction = motionDirection(CREATIVE_WORKSPACE_MODES, previousModeRef.current, mode);
@@ -173,6 +182,7 @@ export function UnifiedCreativeComposer({
   );
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if(event.nativeEvent.isComposing || event.nativeEvent.keyCode===229)return;
     let nextIndex = index;
     if (event.key === "ArrowLeft") nextIndex = (index - 1 + CREATIVE_WORKSPACE_MODES.length) % CREATIVE_WORKSPACE_MODES.length;
     else if (event.key === "ArrowRight") nextIndex = (index + 1) % CREATIVE_WORKSPACE_MODES.length;
@@ -223,6 +233,7 @@ export function UnifiedCreativeComposer({
       <Activity mode={modeActive ? "visible" : "hidden"}>
         <motion.div
           className="cws-composer__mode"
+          data-creative-pane={m}
           custom={direction}
           variants={modeVariants}
           initial="enter"
@@ -239,7 +250,7 @@ export function UnifiedCreativeComposer({
 
   return (
     <LiquidGlassSurface variant="capsule" className="cws-composer" data-testid="unified-composer" style={{ position: "relative" }}>
-      <div className="cws-composer__tabs" role="tablist" aria-label="创作模式">
+      <div ref={tabTrack} className="cws-composer__tabs" role="tablist" aria-label="创作模式">
         {CREATIVE_WORKSPACE_MODES.map((m, index) => (
           <motion.button
             ref={(node) => { tabRefs.current[index] = node; }}
@@ -278,7 +289,8 @@ export function UnifiedCreativeComposer({
 
       <div className="cws-composer__content">
         {renderVisitedMode("coze", cozeActive,
-          () => <ChatInput key={`${draftOwner}:coze`} onSubmit={onCozeSubmit} disabled={disabled} fillText={drafts.coze} onTextChange={(value) => setDrafts((prev) => ({ ...prev, coze: value }))} onFilesAdded={() => {}} />,
+          () => <ChatInput key={`${draftOwner}:coze`} onSubmit={onCozeSubmit}
+            viewState={viewState} receipt={receipt} pendingFiles={pendingFiles} onPendingChange={onPendingChange} disabled={disabled} fillText={drafts.coze} onTextChange={(value) => setDrafts((prev) => ({ ...prev, coze: value }))} />,
         )}
         {renderVisitedMode("assistant", assistantActive,
           () => <ModelAssistantPanel key={`${user?.id ?? "guest"}:assistant`} seed="" draftValue={drafts.assistant} onDraftChange={(value) => setDrafts((prev) => ({ ...prev, assistant: value }))} opcContext={assistantOpc} remoteEnabled={accessMode === "authenticated"} onAuthRequired={onAuthRequired} onOpenModelCenter={onOpenModelCenter} onSeedConsumed={() => {}} onSendingChange={(sending) => setAssistantSending(sending)} onAssistantInspection={onAssistantInspection} compact />,

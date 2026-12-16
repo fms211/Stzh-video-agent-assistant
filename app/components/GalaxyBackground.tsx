@@ -237,8 +237,13 @@ export default function GalaxyBackground({ reducedMotion = false, staticPreview 
     };
 
     try {
-      renderer = new Renderer({ canvas, alpha: true, premultipliedAlpha: false, antialias: false,
-        depth: false, stencil: false, powerPreference: "low-power", webgl: 1 });
+      const attributes = {
+        alpha: true, premultipliedAlpha: false, antialias: false,
+        depth: false, stencil: false, powerPreference: "low-power",
+      } as const;
+      // 复用同一画布上的上下文。浏览器拒绝创建时直接进入静态星场。
+      if (canvas.getContext?.("webgl", attributes) === null) throw new Error("WebGL unavailable");
+      renderer = new Renderer({ canvas, ...attributes, webgl: 1 });
       const gl = renderer.gl;
       gl.clearColor(0, 0, 0, 0);
       geometry = new Triangle(gl);

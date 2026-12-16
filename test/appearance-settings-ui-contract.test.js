@@ -13,6 +13,7 @@ const read = (relativePath) => fs.readFileSync(path.join(REPO_ROOT, relativePath
 
 describe("AppearanceSettingsStudio（规划 §3）", () => {
   const source = read("app/components/AppearanceSettingsStudio.tsx");
+  const glassPanel = read("app/components/GlassSurfaceSettingsPanel.tsx");
 
   test("对话框语义：role=dialog + aria-modal + aria-label", () => {
     assert.match(source, /role="dialog"/);
@@ -60,9 +61,10 @@ describe("AppearanceSettingsStudio（规划 §3）", () => {
   });
 
   test("玻璃三档预设切换（clear/balanced/deep）", () => {
-    assert.match(source, /clear/);
-    assert.match(source, /balanced/);
-    assert.match(source, /deep/);
+    assert.match(source, /<GlassSurfaceSettingsPanel settings=\{glass\} onChange=\{updateGlass\}/);
+    for (const name of ["clear","balanced","deep"]) assert.match(glassPanel, new RegExp(name + ":"));
+    assert.match(glassPanel, /GLASS_PRESETS\[preset\]/);
+    assert.match(glassPanel, /onClick=\{\(\)=>choose\(key\)\}/);
   });
 
   test("URL 壁纸、焦点、星尘轨道与视频暂停控件均接入真实状态", () => {
@@ -79,11 +81,11 @@ describe("AppearanceSettingsStudio（规划 §3）", () => {
   test("主题能谱预览、默认恢复和玻璃高级参数不是占位文案", () => {
     assert.match(source, /THEME_ENERGY_STATES/);
     assert.match(source, /恢复主题默认值/);
-    assert.match(source, /advancedGlassOpen/);
-    assert.match(source, /aria-expanded=\{advancedGlassOpen\}/);
+    assert.match(glassPanel, /aria-expanded=\{advanced\}/);
+    assert.match(glassPanel, /onClick=\{\(\)=>setAdvanced\(!advanced\)\}/);
     assert.match(source, /GlassSurfaceSettingsPanel/);
     assert.match(read("app/components/GlassSurfaceSettingsPanel.tsx"), /GLASS_SURFACE_CONTROLS/);
-    assert.match(source, /edgeGlow/);
+    assert.match(glassPanel, /opticalField\("edgeGlow"\)/);
   });
 
   test("性能开关写入真实 GlassSettings", () => {

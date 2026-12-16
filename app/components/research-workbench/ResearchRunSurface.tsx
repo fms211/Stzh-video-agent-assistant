@@ -1,4 +1,5 @@
 "use client";
+import { useCompositionGuard } from "@/app/hooks/useCompositionGuard";
 
 // 研究运行工作台 — 中央运行主视图
 // 五种主视图：输入/规划中、待确认计划、运行/暂停、失败恢复、完成（规划 Task 4 Step 3）
@@ -9,6 +10,7 @@ import { Play, Pause, RotateCcw, X, CheckCircle2, AlertTriangle, Clock, FileSear
 import type { ResearchRunSnapshot, ResearchRunAction } from "@/app/lib/research-runtime/types";
 import { ResearchPlanEditor } from "./ResearchPlanEditor";
 import { DialogueLatticeLoader } from "../DialogueLatticeLoader";
+import HeadingContent from "../HeadingContent";
 
 type Props = {
   snapshot: ResearchRunSnapshot;
@@ -16,6 +18,8 @@ type Props = {
   updatePlan: (expectedRevision: number, operations: import("@/app/lib/research-runtime/types").PlanOperation[]) => Promise<import("@/app/lib/research-runtime/types").ResearchPlan>;
   planDirty: boolean;
   onPlanDirtyChange: (dirty: boolean) => void;
+  hasUnsavedPlan: boolean;
+  onUnsavedPlanChange?: (dirty: boolean) => void;
   busy: boolean;
 };
 
@@ -25,7 +29,8 @@ function formatElapsed(ms: number): string {
   return `${s}s`;
 }
 
-export function ResearchRunSurface({ snapshot, act, updatePlan, busy, planDirty, onPlanDirtyChange }: Props) {
+export function ResearchRunSurface({ snapshot, act, updatePlan, busy, planDirty, onPlanDirtyChange, hasUnsavedPlan, onUnsavedPlanChange }: Props) {
+  const composition = useCompositionGuard();
   const { status, plan, metrics, input, error } = snapshot;
   const awaitingApproval = status === "awaiting_plan_approval";
   const running = status === "running" || status === "paused" || status === "recovering";
@@ -45,7 +50,7 @@ export function ResearchRunSurface({ snapshot, act, updatePlan, busy, planDirty,
       <header className="rrun-header">
         <h3 className="rrun-title">
           <FileSearch aria-hidden="true" size={16} />
-          {input.styleName} × {input.useCase}
+          <HeadingContent>{input.styleName} × {input.useCase}</HeadingContent>
         </h3>
         <div className="rrun-metrics" role="status" aria-live="polite">
           <span className="rrun-metric rrun-metric-status">{status === "planning" || status === "running"
@@ -72,8 +77,8 @@ export function ResearchRunSurface({ snapshot, act, updatePlan, busy, planDirty,
       {/* 待确认计划：受控编辑器 */}
       {awaitingApproval && plan && (
         <div className="rrun-body">
-          <ResearchPlanEditor plan={plan} updatePlan={updatePlan} busy={busy} onDirtyChange={onPlanDirtyChange} />
-          {planDirty && <p className="rrun-hint">请先保存或处理本地计划修改，再确认开始。</p>}
+          <ResearchPlanEditor plan={plan} updatePlan={updatePlan} busy={busy} onDirtyChange={onPlanDirtyChange} onUnsavedChange={onUnsavedPlanChange} />
+          {planDirty && <p className="rrun-hint">{hasUnsavedPlan ? "请先保存或处理本地计划修改，再确认开始。" : "正在同步已保存的计划，完成后才能确认开始。"}</p>}
           <div className="rrun-actions">
             <button
               type="button"
@@ -171,7 +176,7 @@ export function ResearchRunSurface({ snapshot, act, updatePlan, busy, planDirty,
                 </button>
               </div>
               {editingRetry && (
-                <form onSubmit={(event) => {
+                <form {...composition.handlers} onSubmit={(event) => {
                   event.preventDefault();
                   if (!retryText.trim()) return;
                   void act({ type: "retry_step", stepId: failedStep.id, expectedRevision: plan!.revision, input: { ...failedStep.input, [failedStep.kind === "model" ? "instruction" : "query"]: retryText.trim() } });

@@ -1,6 +1,7 @@
 "use client";
 import { LiquidMaterialBackdrop } from "@/app/components/LiquidMaterialBackdrop";
 import { MaterialSelect } from "@/app/components/MaterialSelect";
+import HeadingContent from "../HeadingContent";
 
 // 插件中心 — 发现页（规划 §8.1）
 // 搜索、分类、签名、权限筛选均由 Adapter query 驱动；卡片显示发布者/版本/tier/贡献数；
@@ -110,10 +111,10 @@ export function PluginDiscover({ adapter, authenticated, onAuthRequired }: Props
           return (
             <button key={`${item.manifest.id}@${item.manifest.version}`} type="button" className="pc-card pc-card-btn" onClick={() => setSelected(item)}>
               <div className="pc-discover-card__head">
-                <h4 className="pc-discover-card__title">{item.manifest.name}</h4>
+                <h4 className="pc-discover-card__title"><HeadingContent>{item.manifest.name}</HeadingContent></h4>
                 {item.source.type === "catalog" ? (
                   <span className="pc-badge pc-badge--verified">
-                    <ShieldCheck aria-hidden="true" size={11} /> 签名待校验
+                    <ShieldCheck aria-hidden="true" size={11} /> 待验签
                   </span>
                 ) : (
                   <span className="pc-badge pc-badge--unsigned">
@@ -142,7 +143,7 @@ export function PluginDiscover({ adapter, authenticated, onAuthRequired }: Props
       {page && page.items.length === 0 && (
         <p className="pc-empty">
           没有匹配的插件。
-          <span className="pc-empty-next">下一步：调整搜索词或筛选条件。</span>
+          <span className="pc-empty-next">试试更短的关键词，或清除筛选条件。</span>
         </p>
       )}
 
@@ -151,7 +152,7 @@ export function PluginDiscover({ adapter, authenticated, onAuthRequired }: Props
         <PluginDialog label={`插件详情：${selected.manifest.name}`} onClose={() => setSelected(null)}>
           <aside className="pc-drawer liquid-material-host"><LiquidMaterialBackdrop />
             <div className="pc-drawer__head">
-              <h3>{selected.manifest.name}</h3>
+              <h3><HeadingContent>{selected.manifest.name}</HeadingContent></h3>
               <button type="button" autoFocus className="pc-btn" aria-label="关闭详情抽屉" onClick={() => setSelected(null)}>
                 <X aria-hidden="true" size={13} />
               </button>

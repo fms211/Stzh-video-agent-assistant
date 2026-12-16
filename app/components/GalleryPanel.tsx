@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
+import type { WorkspaceView } from "@/app/lib/workspace-view";
 import { RefreshCw, Palette } from "lucide-react";
 import { loadMessages, loadSessions } from "@/app/lib/sync";
 import { PluginSlot } from "./plugin-slots/PluginSlot";
@@ -10,6 +11,7 @@ import { loadTaskMedia, mergeMedia, type MediaItem } from "@/app/lib/workspace-m
 import GalleryMediaActions from "./GalleryMediaActions";
 import GalleryPreview from "./GalleryPreview";
 import GalleryImage from "./GalleryImage";
+import HeadingContent from "./HeadingContent";
 
 function collectMedia(): MediaItem[] {
   const sessions = loadSessions();
@@ -51,19 +53,22 @@ function collectMedia(): MediaItem[] {
   return items;
 }
 
-export default function GalleryPanel() {
+export default function GalleryPanel({viewState}: {viewState?: WorkspaceView} = {}) {
   const { user, loading } = useAuth();
   if (loading) return <p role="status">正在确认作品账户…</p>;
   const owner = user ? `user:${user.id}` : "guest";
-  return <GalleryPanelView key={owner} owner={owner} authenticated={Boolean(user)} />;
+  return <GalleryPanelView key={owner} owner={owner} authenticated={Boolean(user)} viewState={viewState?.owner === owner ? viewState : undefined} />;
 }
 
-function GalleryPanelView({ owner, authenticated }: { owner: string; authenticated: boolean }) {
+function GalleryPanelView({ owner, authenticated, viewState }: { owner: string; authenticated: boolean; viewState?: WorkspaceView }) {
+  const panel=useRef<HTMLDivElement>(null);
+  const restored=useRef(false);
+  const [origin,setOrigin]=useState<HTMLButtonElement | null>(null);
   const [remote, setRemote] = useState<{ owner: string; items: MediaItem[] }>({ owner: "", items: [] });
   const [remoteError, setRemoteError] = useState("");
   const [loading, setLoading] = useState(authenticated);
   const [preview, setPreview] = useState<MediaItem | null>(null);
-  const [filter, setFilter] = useState<"all" | "video" | "image">("all");
+  const [filter, setFilter] = useState<"all" | "video" | "image">(viewState?.saved.gallery?.category ?? "all");
   const [refreshKey, setRefreshKey] = useState(0);
 
   const media = useMemo(() => mergeMedia(remote.owner === owner ? remote.items : [], collectMedia()), [refreshKey, owner, remote]);
@@ -99,11 +104,36 @@ function GalleryPanelView({ owner, authenticated }: { owner: string; authenticat
     return media.filter((m) => m.type === filter);
   }, [media, filter]);
 
+  useEffect(()=>{
+    const container=panel.current?.closest<HTMLElement>(".page-panel");
+    if(!viewState || !container || loading || restored.current)return;
+    const previous=viewState.saved.gallery;
+    restored.current=true;
+    if(!previous)return;
+    container.scrollTop=previous.top;
+    const source=Array.from(container.querySelectorAll<HTMLButtonElement>("button.gallery-media"))
+      .find(node=>node.dataset.mediaId===previous.item);
+    if(source && (document.activeElement===document.body || document.activeElement?.matches(".nav-tab"))) {
+      source.focus({preventScroll:true});
+      source.scrollIntoView({block:"nearest",behavior:"instant"});
+    }
+  },[loading,viewState]);
+  useEffect(()=>{
+    const container=panel.current?.closest<HTMLElement>(".page-panel");
+    if(!viewState || !container)return;
+    function remember(){
+      if(viewState && container && restored.current)
+        viewState.remember({ gallery: {category:filter,top:container.scrollTop,item:viewState.saved.gallery?.item} });
+    }
+    container.addEventListener("scroll",remember,{passive:true});
+    return ()=>container.removeEventListener("scroll",remember);
+  },[filter,viewState]);
+
   const videoCount = media.filter((m) => m.type === "video").length;
   const imageCount = media.filter((m) => m.type === "image").length;
 
   return (
-    <div className="gallery-panel">
+    <div className="gallery-panel" ref={panel}>
       {/* 插件槽位：gallery.itemActions（additive，Mock 阶段无贡献时不渲染） */}
       <PluginSlot slot="gallery.itemActions" contributions={[]} projectId="project-a" />
       {/* 头部 */}
@@ -111,7 +141,7 @@ function GalleryPanelView({ owner, authenticated }: { owner: string; authenticat
         <div className="gallery-stats">
           <span className="gallery-stat">
             <span className="gallery-stat-num">{media.length}</span>
-            <span className="gallery-stat-label">总作品</span>
+            <span className="gallery-stat-label">全部作品</span>
           </span>
           <span className="gallery-stat">
             <span className="gallery-stat-num">{videoCount}</span>
@@ -128,7 +158,10 @@ function GalleryPanelView({ owner, authenticated }: { owner: string; authenticat
               key={f}
               type="button"
               className={`gallery-filter-btn ${filter === f ? "active" : ""}`}
-              onClick={() => setFilter(f)}
+              onClick={() => {
+                setFilter(f);
+                viewState?.remember({ gallery: {category:f,top:0} });
+              }}
               aria-pressed={filter === f}
             >
               {f === "all" ? "全部" : f === "video" ? "视频" : "图片"}
@@ -161,14 +194,23 @@ function GalleryPanelView({ owner, authenticated }: { owner: string; authenticat
             <div key={item.id} className="gallery-card">
               {item.type === "video" ? (
                 <div className="gallery-media">
-                  <video src={item.url} controls preload="metadata" />
+                  <video src={item.url} controls preload="metadata" onLoadedMetadata={event=>{
+                    event.currentTarget.parentElement?.setAttribute("data-media","ready");
+                  }} />
                   <span className="gallery-badge video">视频</span>
                 </div>
               ) : (
                 <button
                   type="button"
                   className="gallery-media"
-                  onClick={() => setPreview(item)}
+                  data-media-id={item.id}
+                  onClick={event=>{
+                    setOrigin(event?.currentTarget ?? null);
+                    viewState?.remember({ gallery: {
+                      category: filter, item: item.id, top: panel.current?.closest(".page-panel")?.scrollTop ?? 0,
+                    } });
+                    setPreview(item);
+                  }}
                   aria-label={`预览 ${item.sessionTitle}`}
                 >
                   <GalleryImage key={item.url} item={item} />
@@ -176,7 +218,7 @@ function GalleryPanelView({ owner, authenticated }: { owner: string; authenticat
                 </button>
               )}
               <div className="gallery-card-info">
-                <span className="gallery-card-title">{item.sessionTitle}</span>
+                <span className="gallery-card-title"><HeadingContent>{item.sessionTitle}</HeadingContent></span>
                 <span className="gallery-card-date">
                   {new Date(item.timestamp).toLocaleDateString("zh-CN")}
                 </span>
@@ -187,7 +229,7 @@ function GalleryPanelView({ owner, authenticated }: { owner: string; authenticat
         </div>
       )}
 
-      {preview && <GalleryPreview item={preview} onClose={() => setPreview(null)} />}
+      {preview && <GalleryPreview item={preview} origin={origin} onClose={() => { setPreview(null); setOrigin(null); }} />}
 
       <style>{`
         .gallery-panel {

@@ -1,86 +1,98 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { Check, X, Info } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { Check, Info, X } from "lucide-react";
 
 type ToastItem = {
   id: number;
   message: string;
   type: "success" | "error" | "info";
+  action?: { label: string; run: () => void };
 };
 
-let toastId = 0;
-let listeners: ((toasts: ToastItem[]) => void)[] = [];
-let toasts: ToastItem[] = [];
+const listeners = new Set<() => void>();
+const empty: ToastItem[] = [];
+let current = empty;
+let sequence = 0;
+function publish(next: ToastItem[]) {
+  current = next;
+  listeners.forEach(fn => fn());
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+function notify(message: string, type: ToastItem["type"], action?: ToastItem["action"]) {
+  const id = ++sequence;
+  const prior = current.filter(item => item.message !== message || item.type !== type);
+  publish([...prior.slice(-2), { id, message, type, action }]);
+  return () => dismiss(id);
+}
+function dismiss(id: number) {
+  if (current.some(item => item.id === id)) publish(current.filter(item => item.id !== id));
+}
+export const toast = {
+  success: (msg: string) => { notify(msg, "success"); },
+  error: (msg: string) => { notify(msg, "error"); },
+  info: (msg: string) => { notify(msg, "info"); },
+  action: (msg: string, label: string, run: () => void) => notify(msg, "info", { label, run }),
+};
 
-function notify(message: string, type: ToastItem["type"] = "info") {
-  const id = ++toastId;
-  toasts = [...toasts, { id, message, type }];
-  listeners.forEach((fn) => fn(toasts));
-
-  setTimeout(() => {
-    toasts = toasts.filter((t) => t.id !== id);
-    listeners.forEach((fn) => fn(toasts));
-  }, 3500);
+function Notice({ item }: { item: ToastItem }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [background, setBackground] = useState(false);
+  const remaining = useRef(item.action ? 8000 : 3200);
+  useEffect(() => {
+    const update = () => setBackground(document.hidden);
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+  useEffect(() => {
+    if (hovered || focused || background || item.type === "error") return;
+    const start=performance.now();
+    const timeout=window.setTimeout(()=>dismiss(item.id), remaining.current);
+    return () => {
+      window.clearTimeout(timeout);
+      remaining.current=Math.max(0, remaining.current - (performance.now()-start));
+    };
+  }, [hovered, focused, background, item.id, item.type]);
+  const Icon = item.type==="success" ? Check : item.type==="info" ? Info : X;
+  return <div className={"toast-item toast-"+item.type}
+    onPointerEnter={()=>setHovered(true)} onPointerLeave={()=>setHovered(false)}
+    onFocus={()=>setFocused(true)} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocused(false);}}>
+    <span className="toast-icon"><Icon aria-hidden size={16} /></span>
+    <span className="toast-message" role={item.type==="error"?"alert":"status"}>{item.message}</span>
+    {item.action && <button type="button" onClick={() => { dismiss(item.id); item.action?.run(); }}>{item.action.label}</button>}
+    <button type="button" aria-label="关闭提示" onClick={() => dismiss(item.id)}><X size={16} /></button>
+  </div>;
 }
 
-export const toast = {
-  success: (msg: string) => notify(msg, "success"),
-  error: (msg: string) => notify(msg, "error"),
-  info: (msg: string) => notify(msg, "info"),
-};
-
 export default function ToastContainer() {
-  const [items, setItems] = useState<ToastItem[]>([]);
-
+  const items = useSyncExternalStore(subscribe, () => current, () => empty);
+  const [container, setContainer] = useState<HTMLElement | null>(null);
+  const newest = items.at(-1)?.id;
   useEffect(() => {
-    listeners.push(setItems);
-    return () => { listeners = listeners.filter((fn) => fn !== setItems); };
+    const clear=()=>publish(empty);
+    window.addEventListener("tszh_data_owner_changed",clear);
+    return () => window.removeEventListener("tszh_data_owner_changed",clear);
   }, []);
-
-  if (items.length === 0) return null;
-
-  return (
-    <div className="toast-container">
-      {items.map((t) => (
-        <div key={t.id} className={`toast-item toast-${t.type}`}>
-          <span className="toast-icon">
-            {t.type === "success" ? <Check size={11} strokeWidth={2.5} /> : t.type === "error" ? <X size={11} strokeWidth={2.5} /> : <Info size={11} strokeWidth={2.5} />}
-          </span>
-          <span className="toast-message">{t.message}</span>
-        </div>
-      ))}
-      <style>{`
-        .toast-container {
-          position: fixed; top: 20px; right: 20px; z-index: var(--z-max);
-          display: flex; flex-direction: column; gap: 8px;
-          pointer-events: none;
-        }
-        .toast-item {
-          display: flex; align-items: center; gap: 10px;
-          padding: 12px 18px; border-radius: var(--shape-control);
-          background: var(--space-panel); border: 1px solid var(--border-subtle);
-          box-shadow: 0 4px 20px rgba(0,0,0,0.4), 0 0 1px var(--border-subtle);
-          font-family: var(--font-ui); font-size: var(--text-label-size);
-          color: var(--foreground); letter-spacing: 0.03em;
-          animation: toast-in 0.3s cubic-bezier(0.16,1,0.3,1);
-          pointer-events: auto;
-          backdrop-filter: blur(12px); line-height: var(--text-label-line); }
-        .toast-icon {
-          width: 20px; height: 20px; border-radius: 50%;
-          display: flex; align-items: center; justify-content: center;
-          flex-shrink: 0;
-          color: var(--primary-foreground);
-        }
-        .toast-success .toast-icon { background: var(--glow-success); color: var(--on-warm); }
-        .toast-error .toast-icon { background: var(--error); color: var(--primary-foreground); }
-        .toast-info .toast-icon { background: var(--glow-cool); color: var(--on-warm); }
-        .toast-message { flex: 1; }
-        @keyframes toast-in {
-          from { opacity: 0; transform: translateX(20px); }
-          to { opacity: 1; transform: translateX(0); }
-        }
-      `}</style>
-    </div>
-  );
+  useEffect(() => {
+    if (!newest) return;
+    // 只在新反馈到达时选择所在层，原页面的提示不会跳到随后打开的弹窗上。
+    const dialog = document.activeElement?.closest<HTMLDialogElement>("dialog[open]") ??
+      Array.from(document.querySelectorAll<HTMLDialogElement>("dialog[open]")).at(-1);
+    const moveToPage = () => setContainer(document.body);
+    const frame = requestAnimationFrame(() => setContainer(dialog?.isConnected && dialog.open ? dialog : document.body));
+    dialog?.addEventListener("close", moveToPage);
+    return () => {
+      cancelAnimationFrame(frame);
+      dialog?.removeEventListener("close", moveToPage);
+    };
+  }, [newest]);
+  if (!items.length || !container?.isConnected) return null;
+  return createPortal(<div className="toast-container" aria-label="操作提示">
+    {items.map(item=><Notice key={item.id} item={item} />)}
+  </div>,container);
 }

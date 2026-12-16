@@ -1,4 +1,5 @@
 "use client";
+import { useCompositionGuard } from "@/app/hooks/useCompositionGuard";
 
 import SquishSwitch from "@/app/components/SquishSwitch";
 import { DialogueLatticeLoader } from "./DialogueLatticeLoader";
@@ -34,6 +35,7 @@ import {
   getPlannerPrompt,
   applyDynamicPlan,
   workflowDefinitionHash,
+  getWorkflowSearchQuery,
 } from "@/app/lib/opc-workflows";
 import { ragRetrieveOutcome, formatRagContext } from "@/app/lib/rag-client";
 import { searchWebOutcome, formatSearchResults } from "@/app/lib/web-search";
@@ -79,6 +81,7 @@ function formatOpcContext(context: OpcContext) {
 }
 
 export default function ModelAssistantPanel({ seed, opcContext, remoteEnabled, onAuthRequired, onSeedConsumed, onLaunchRuntime, onOpenResearchHistory, onOpenModelCenter, onSendingChange, onAssistantInspection, onWorkflowInspection, initialMode, compact, draftValue, onDraftChange }: { seed: string; opcContext: OpcContext; remoteEnabled: boolean; onAuthRequired: () => void; onSeedConsumed: () => void; onLaunchRuntime?: (input: ResearchLaunchInput) => void | Promise<boolean>; onOpenResearchHistory?: () => void; onOpenModelCenter?: () => void; onSendingChange?: (sending: boolean) => void; onAssistantInspection?: (state: AssistantInspectorState) => void; onWorkflowInspection?: (state: WorkflowInspectorState) => void; initialMode?: "chat" | "workflow"; compact?: boolean; draftValue?: string; onDraftChange?: (draft: string) => void }) {
+  const composition = useCompositionGuard();
   const workflowFormId = useId();
   const { user } = useAuth();
   const [researchProject, setResearchProject] = useState<{ owner: number; id: string } | null>(null);
@@ -91,6 +94,7 @@ export default function ModelAssistantPanel({ seed, opcContext, remoteEnabled, o
   const [providerId, setProviderId] = useState("");
   const [messages, setMessages] = useState<OpcAgentMessage[]>([]);
   const [sessionId, setSessionId] = useState("");
+  const [stepTimes, setStepTimes] = useState<Record<string, number>>({});
   const sessionProject = useSessionProject(user?.id,sessionId);
   const contextProjectId = sessionProject.projectId;
   const [sessionReady, setSessionReady] = useState(false);
@@ -178,6 +182,7 @@ export default function ModelAssistantPanel({ seed, opcContext, remoteEnabled, o
     if (!isCurrentOwner() || initialization.current !== version) return;
     initializedSession.current = true;
     setSessionId(id);
+    setStepTimes({});
     setMessages(persisted);
     if (sessionMode === "workflow" && persisted.length > 0) setMode("chat");
     setSessionReady(true);
@@ -304,7 +309,7 @@ export default function ModelAssistantPanel({ seed, opcContext, remoteEnabled, o
         read: () => id ? loadPersistedMessages(id, true) : Promise.resolve([] as OpcAgentMessage[]),
         commit: restored => {
           setActiveSessionId(target, sessionMode);
-          setSessionId(target); setMessages(restored); setError(""); setSyncError("");
+          setSessionId(target); setStepTimes({}); setMessages(restored); setError(""); setSyncError("");
           setWfError(null); setActiveWfId(null); setWfInput({});
           setMode(id ? "chat" : sessionMode); setHistoryOpen(false);
         },
@@ -391,6 +396,11 @@ export default function ModelAssistantPanel({ seed, opcContext, remoteEnabled, o
 
     try {
     const localRunId = resumeMessage?.workflowRunId || `workflow_${crypto.randomUUID()}`;
+    // Empty local sessions must exist remotely before planning or saving a run.
+    if (!resumeMessage) {
+      await apiCreateSession(sessionId);
+      if (!isCurrentOwner()) return;
+    }
     let restored: Awaited<ReturnType<typeof restoreWorkflowPlan>> | null = null;
     let restoredSteps: SavedWorkflowStep[] = [];
     let execution: SavedWorkflowPlan["execution"];
@@ -475,10 +485,9 @@ export default function ModelAssistantPanel({ seed, opcContext, remoteEnabled, o
         }
 
         // RAG 检索 + 网络搜索增强（客户端逻辑，与模型栈无关）
-        const baseQuery = runInput.topic || runInput.style_name || runInput.product || runInput.style_a || runInput.raw_prompt || Object.values(runInput).find((v) => v?.trim()) || "";
         const [rag, web] = await Promise.all([
           ragRetrieveOutcome(prompt, 5, 0.45, true),
-          searchWebOutcome(baseQuery ? `${baseQuery} ${step.name}` : ""),
+          searchWebOutcome(getWorkflowSearchQuery(workflowDef.id, step, runInput)),
         ]);
         if (!isCurrentOwner() || rag.status === "discarded" || web.status === "discarded") return;
         const referenceNotes = normalizeReferenceNotes([rag.note, web.note]);
@@ -507,6 +516,11 @@ export default function ModelAssistantPanel({ seed, opcContext, remoteEnabled, o
         globalEnergyStore.clearSource("workflow");
         if(resumeMessage) throw cause;
         return;
+      } finally {
+        if (isCurrentOwner()) {
+          const elapsed = Math.max(0, Date.now() - stepMsg.timestamp);
+          setStepTimes(previous => ({ ...previous, [stepMsg.id]: elapsed }));
+        }
       }
     }
 
@@ -647,7 +661,7 @@ export default function ModelAssistantPanel({ seed, opcContext, remoteEnabled, o
           {!activeWf ? (
             <div className="studio-workflow-list">
               <div className="studio-workflow-head-row">
-                <div className="studio-workflow-head">链式工作流 · 选择后填入参数即可自动执行</div>
+                <div className="studio-workflow-head">选择工作流，再填写创作要求。</div>
                 {remoteEnabled && onOpenResearchHistory && (
                   <button type="button" className="studio-workflow-history" onClick={onOpenResearchHistory}>
                     <History size={13} aria-hidden="true" /> 研究历史
@@ -745,7 +759,7 @@ export default function ModelAssistantPanel({ seed, opcContext, remoteEnabled, o
         <>
           <div className="studio-chat" aria-live="polite">
             {!messages.length ? (
-              <div className="studio-assistant-empty"><Bot size={26} /><p>把顶部参数组合插入这里，或直接讨论镜头、风格与叙事。需要链式创作时切换底部「工作流」模式。</p><small>{currentProvider ? `当前使用 ${currentProvider.name}` : "模型密钥只在模型与角色中心录入"}</small></div>
+              <div className="studio-assistant-empty"><Bot size={26} /><p>输入你的想法，和助手一起推敲镜头、风格与叙事。</p><small>{currentProvider ? `当前使用 ${currentProvider.name}` : "需要分步执行时，请切换到「工作流」。"}</small></div>
             ) : messages.map((message) => {
               if (message.role === "workflow" || message.role === "workflow-step") {
                 return (
@@ -754,6 +768,7 @@ export default function ModelAssistantPanel({ seed, opcContext, remoteEnabled, o
                     workflowName={message.workflowName || ""}
                     workflowIcon={message.workflowIcon || "🎬"}
                     stepName={message.stepName}
+                    elapsedMs={stepTimes[message.id]}
                     stepIndex={message.stepIndex || 0}
                     totalSteps={message.totalSteps || 0}
                     content={message.content}
@@ -788,7 +803,7 @@ export default function ModelAssistantPanel({ seed, opcContext, remoteEnabled, o
               );
             })}
           </div>
-          <form className="studio-composer" onSubmit={send}>
+          <form {...composition.handlers} className="studio-composer" onSubmit={send}>
             <textarea value={activeDraft} onChange={(event) => updateDraft(event.target.value)} placeholder="输入创作问题或从左侧接收提示词…" aria-label="创意助手输入" />
             <button type="submit" disabled={!activeDraft.trim() || sending || wfRunning || !sessionReady} aria-label="发送给创意助手">{sending ? <DialogueLatticeLoader compact decorative /> : <Send size={16} />}</button>
           </form>

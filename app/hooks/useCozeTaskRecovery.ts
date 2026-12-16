@@ -9,7 +9,7 @@ import type { Dispatch, SetStateAction } from "react";
 type Messages = Awaited<ReturnType<typeof fetchServerMessages>>;
 export function useCozeTaskRecovery(sessionId: string, accountId: number | undefined, ready: boolean,
   setMessages: Dispatch<SetStateAction<Messages>>, revision: number) {
-  const [state, setState] = useState<{ scope: string; tasks: Record<string, LinkedTask>; settled: string[]; loading: boolean; error: string }>({ scope: "", tasks: {}, settled: [], loading: false, error: "" });
+  const [state, setState] = useState<{ scope: string; tasks: Record<string, LinkedTask>; byMessage?: Record<string, LinkedTask>; settled: string[]; loading: boolean; error: string }>({ scope: "", tasks: {}, settled: [], loading: false, error: "" });
   const scope = `${accountId ?? "guest"}:${sessionId}:${getToken() ?? ""}`;
   const currentScope = useRef(scope); currentScope.current = scope;
   useEffect(() => {
@@ -17,7 +17,7 @@ export function useCozeTaskRecovery(sessionId: string, accountId: number | undef
     let disposed = false, timer: ReturnType<typeof setTimeout>;
     const token = getToken();
     const isCurrent = () => !disposed && currentScope.current === scope && getToken() === token;
-    setState(old => ({ scope, tasks: old.scope === scope ? old.tasks : {}, settled: [], loading: true, error: "" }));
+    setState(old => ({ scope, tasks: old.scope === scope ? old.tasks : {}, byMessage: old.scope === scope ? old.byMessage : undefined, settled: [], loading: true, error: "" }));
     async function refresh() {
       try {
         const tasks = await readConversationTasks(sessionId,
@@ -39,10 +39,11 @@ export function useCozeTaskRecovery(sessionId: string, accountId: number | undef
           });
           return changed ? next : messages;
         });
-        setState({ scope, tasks: active, settled: tasks.filter(task => !isActiveCozeTask(task)).map(task => taskReplyId(task, sessionId)!), loading: false, error: "" });
+        const byMessage = Object.fromEntries(tasks.map(task => [taskReplyId(task, sessionId)!, task]));
+        setState({ scope, tasks: active, byMessage, settled: tasks.filter(task => !isActiveCozeTask(task)).map(task => taskReplyId(task, sessionId)!), loading: false, error: "" });
       } catch (error) {
         if (!isCurrent()) return;
-        setState(old => ({ scope, tasks: old.scope === scope ? old.tasks : {}, settled: [], loading: false,
+        setState(old => ({ scope, tasks: old.scope === scope ? old.tasks : {}, byMessage: old.scope === scope ? old.byMessage : undefined, settled: [], loading: false,
           error: error instanceof Error ? error.message : "任务进度连接失败" }));
       }
       if (isCurrent()) timer = setTimeout(() => void refresh(), 2500);

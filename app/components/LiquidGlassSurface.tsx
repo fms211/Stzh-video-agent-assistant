@@ -31,7 +31,7 @@ export function LiquidGlassSurface({ variant, interactive = false, energyState, 
   const settings = override ?? controller.settings;
   const surface = useMemo(() => normalizeGlassSurface(settings.surface), [settings.surface]);
   const role = materialRole ?? (variant === "capsule" ? "composer" : variant);
-  const strength = { dialogue: 1, bar: .45, panel: .36, composer: .5, popover: .7 }[role];
+  const strength = { dialogue: 1, bar: .84, panel: .74, composer: .88, popover: .67 }[role] * settings.refraction / 24;
   const [tier, setTier] = useState<0 | 1 | 2>(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [reduceTransparency, setReduceTransparency] = useState(false);
@@ -79,7 +79,7 @@ export function LiquidGlassSurface({ variant, interactive = false, energyState, 
     } as CSSProperties;
   }, [energyState]);
 
-  const refractive = effectiveTier === 2 && !reducedMotion && refractionEnabled && settings.refractionEnabled && surface.borderWidth > 0;
+  const refractive = effectiveTier === 2 && !reducedMotion && refractionEnabled && settings.refractionEnabled && surface.borderWidth > 0 && strength > 0;
 
   const classNameJoined = [
     "cws-glass",

@@ -29,7 +29,7 @@ export default function HistoryRetentionSettings() {
   return <div className="cws-studio__toggles">
     <label className="cws-check"><SquishSwitch checked={!!policy?.enabled} disabled={!policy || busy} onChange={event => event.target.checked ? setConfirm(true) : void save(false)} />自动清理过期对话</label>
     <label className="cws-studio__row">保留天数<input type="number" min={1} max={90} step={1} disabled={!policy || busy} value={days} onChange={event => { const value = event.currentTarget.valueAsNumber; if (Number.isSafeInteger(value) && value >= 1 && value <= 90) setDays(value); }} /></label>
-    <p className="cws-studio__hint">默认关闭。只清理当前账号过期对话，保留当前会话和未结束任务关联会话；作品、记忆、研究与协作记录不删除。离线窗口及未完成或结果未确认的工作流会话暂保留。</p>
+    <p className="cws-studio__hint">仅处理当前账户的过期对话。当前会话、未结束任务、离线窗口和待确认工作流会保留，作品、记忆与研究协作记录也会保留。</p>
     {confirm && <div className="cws-studio__hint" onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setConfirm(false); } }}><p>确认开启后，超过{days}天的符合条件对话会自动删除，无法撤销。请先导出需要保留的内容。</p><button className="cws-btn" type="button" disabled={busy} onClick={() => setConfirm(false)}>取消</button><button className="cws-btn cws-btn--danger" type="button" disabled={busy} onClick={() => void save(true)}>确认开启</button></div>}
     {!confirm && policy?.enabled && days !== policy.days && <button className="cws-btn" type="button" disabled={busy} onClick={() => setConfirm(true)}>确认修改保留天数</button>}
     {error && <div className="cws-studio__hint" role="alert"><p>{error}</p><button type="button" className="cws-btn" disabled={busy} onClick={() => setRevision(value => value + 1)}>重新读取设置</button></div>}

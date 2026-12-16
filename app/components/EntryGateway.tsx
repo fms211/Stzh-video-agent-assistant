@@ -1,9 +1,11 @@
 "use client";
+import { useCompositionGuard } from "@/app/hooks/useCompositionGuard";
 
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   Button,
   Form,
+  FieldError,
   Input,
   Label,
   Tab,
@@ -12,7 +14,7 @@ import {
   Tabs,
   TextField,
 } from "react-aria-components";
-import { ArrowRight, Cloud, Download, LogOut, UserRound } from "lucide-react";
+import { ArrowRight, Cloud, Download, Eye, EyeOff, LogOut, UserRound } from "lucide-react";
 import type { AuthResponse } from "@/app/lib/auth";
 import { authenticateLogin, authenticateRegister, getToken, getCachedUser } from "@/app/lib/auth";
 import { hasWorkspaceData } from "@/app/lib/data-owner";
@@ -37,6 +39,7 @@ type Props = {
   onAuthenticated: () => void;
   onGuest: () => void;
   onCancel?: () => void;
+  onSignedOut?: () => void;
   compact?: boolean;
 };
 
@@ -46,8 +49,10 @@ export default function EntryGateway({
   onAuthenticated,
   onGuest,
   onCancel,
+  onSignedOut,
   compact = false,
 }: Props) {
+  const composition = useCompositionGuard();
   const { user, loading, verification, logout, acceptAuth } = useAuth();
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -57,6 +62,9 @@ export default function EntryGateway({
   const [pendingAuth, setPendingAuth] = useState<AuthResponse | null>(null);
   const [importResult, setImportResult] = useState<{ failed: number } | null>(null);
 
+  const [reveal, setReveal] = useState(false);
+  const usernameField = useRef<HTMLInputElement>(null);
+  const passwordField = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
   const view = useRef(authView);
   const operation = useRef<EntryOperation | null>(null);
@@ -66,7 +74,7 @@ export default function EntryGateway({
 
   const invalidate = () => {
     operation.current = null; pendingScope.current = null; pendingResponse.current = null;
-    if (alive.current) { setBusy(false); setPendingAuth(null); setImportResult(null); setPassword(""); }
+    if (alive.current) { setBusy(false); setPendingAuth(null); setImportResult(null); setPassword(""); setReveal(false); }
   };
 
   useLayoutEffect(() => {
@@ -95,6 +103,17 @@ export default function EntryGateway({
     invalidate();
   }, [authView]);
 
+  useLayoutEffect(() => {
+    if (busy || pendingAuth || loading || !usernameField.current) return;
+    if (error) {
+      const focusName = !usernameField.current.value.trim() || /用户名已存在|用户名长度|账户名/.test(error);
+      (focusName ? usernameField : passwordField).current?.focus();
+    } else if (authView === "login" && window.matchMedia("(pointer: fine)").matches &&
+      (document.activeElement === document.body || !document.activeElement?.isConnected)) {
+      usernameField.current.focus({ preventScroll: true });
+    }
+  }, [busy, error, pendingAuth, loading, authView]);
+
   const begin = (): EntryOperation | null => {
     if (!alive.current || operation.current) return null;
     try {
@@ -109,7 +128,12 @@ export default function EntryGateway({
   const showFailure = (job: EntryOperation, cause: unknown, fallback: string) => {
     if (!current(job) || (!matchesIdentity(job.initial) && !(job.handoff && matchesIdentity(job.handoff)))) return;
     setPendingAuth(null); pendingScope.current = null; pendingResponse.current = null;
-    setError(cause instanceof Error ? cause.message : fallback);
+    const message = cause instanceof Error ? cause.message : "";
+    if (/failed to fetch|networkerror|load failed/i.test(message)) {
+      setError("账户服务暂时无法连接，请稍后重试。");
+      return;
+    }
+    setError(message === "用户名已存在" ? "这个账户名已被使用，请换一个或切换到登录。" : message || fallback);
   };
 
   const changeAuthView = (next: AuthView) => {
@@ -221,9 +245,9 @@ export default function EntryGateway({
     return (
       <section className={`entry-gateway ${compact ? "is-compact" : ""}`}>
         <div className="entry-gateway__heading">
-          <span className="entry-eyebrow"><Cloud size={13} /> {verification === "verified" ? "SESSION READY" : "LOCAL SESSION"}</span>
+          <span className="entry-eyebrow"><Cloud size={13} /> {verification === "verified" ? "账户已就绪" : "本机会话"}</span>
           <h2>继续进入创作中心</h2>
-          <p>{verification === "verified" ? "账户身份已验证；云端历史与任务仍以实际同步结果为准。" : verification === "checking" ? "正在向服务端确认身份，本机账户资料暂时保留。" : "当前仅保留本机会话，云端身份暂未验证；可恢复连接后重新检查。"}</p>
+          <p>{verification === "verified" ? "身份已验证。历史和任务会随同步进度更新。" : verification === "checking" ? "正在向服务端确认身份，本机账户资料暂时保留。" : "当前仅保留本机会话，云端身份暂未验证；可恢复连接后重新检查。"}</p>
         </div>
         <div className="entry-account-card">
           <span><UserRound size={20} /></span>
@@ -246,7 +270,7 @@ export default function EntryGateway({
             className="entry-text-action"
             onPress={() => {
               invalidate();
-              try { logout(); changeAuthView("login"); }
+              try { logout(); changeAuthView("login"); onSignedOut?.(); }
               catch { setError("退出账户未完成，请恢复浏览器存储后重试。"); }
             }}
           >
@@ -263,14 +287,15 @@ export default function EntryGateway({
   return (
     <section className={`entry-gateway ${compact ? "is-compact" : ""}`}>
       <div className="entry-gateway__heading">
-        <span className="entry-eyebrow"><UserRound size={13} /> IDENTITY HANDOFF</span>
+        <span className="entry-eyebrow"><UserRound size={13} /> 创作账户</span>
         <h2>{selectedTab === "login" ? "进入创作中心" : "建立创作者账户"}</h2>
-        <p>登录后启用跨设备历史、实时任务和手机远程控制。</p>
+        <p>登录后同步创作记录和任务，也可以先以访客身份浏览。</p>
       </div>
 
       <AuthSessionNotice />
       <Tabs
         className="entry-auth-tabs"
+        data-view={selectedTab}
         selectedKey={selectedTab}
         onSelectionChange={(key) => changeAuthView(key === "register" ? "register" : "login")}
       >
@@ -279,7 +304,7 @@ export default function EntryGateway({
           <Tab id="register">注册</Tab>
         </TabList>
         <TabPanel id={selectedTab}>
-          <Form className="entry-auth-form" onSubmit={submit}>
+          <Form {...composition.handlers} className="entry-auth-form" onSubmit={submit}>
             {selectedTab === "register" && (
               <TextField value={displayName} onChange={setDisplayName} isDisabled={busy}>
                 <Label>显示名称</Label>
@@ -288,28 +313,32 @@ export default function EntryGateway({
             )}
             <TextField value={username} onChange={setUsername} isRequired isDisabled={busy}>
               <Label>账户名</Label>
-              <Input placeholder="输入账户名" autoComplete="username" minLength={2} maxLength={20} />
+              <Input ref={usernameField} placeholder="输入账户名" autoComplete="username" minLength={2} maxLength={20} />
+              <FieldError>账户名请填写 2 至 20 个字符。</FieldError>
             </TextField>
             <TextField value={password} onChange={setPassword} isRequired isDisabled={busy}>
               <Label>密码</Label>
-              <Input
-                type="password"
-                placeholder="输入密码"
-                autoComplete={selectedTab === "register" ? "new-password" : "current-password"}
-                minLength={6}
-              />
+              <div className="entry-password">
+                <Input ref={passwordField} type={reveal ? "text" : "password"} placeholder="输入密码"
+                  autoComplete={selectedTab === "login" ? "current-password" : "new-password"} minLength={6} />
+                <Button type="button" className="entry-reveal" aria-label={reveal ? "隐藏密码" : "显示密码"}
+                  isDisabled={busy} onPress={() => setReveal(value => !value)}>
+                  {reveal ? <EyeOff size={17} /> : <Eye size={17} />}
+                </Button>
+              </div>
+              <FieldError>密码至少需要 6 个字符。</FieldError>
             </TextField>
             {error && <p className="entry-form-error" role="alert">{error}</p>}
-            <Button className="entry-primary-action" type="submit" isDisabled={busy}>
-              {busy ? "正在验证" : selectedTab === "login" ? "验证身份并继续" : "注册并继续"}
-              <ArrowRight size={16} />
+            <Button className="entry-primary-action" type="submit" isDisabled={busy} aria-busy={busy}>
+              {busy ? (selectedTab === "register" ? "正在注册" : "正在验证") : selectedTab === "login" ? "登录并进入工坊" : "注册并进入工坊"}
+              {busy ? <span className="entry-spinner" aria-hidden="true" /> : <ArrowRight size={16} />}
             </Button>
           </Form>
         </TabPanel>
       </Tabs>
 
       <div className="entry-gateway__footer">
-        <Button className="entry-guest-action" onPress={enterGuest}>暂不登录，浏览真实工作区</Button>
+        <Button className="entry-guest-action" isDisabled={busy} onPress={enterGuest}>暂不登录，以访客身份进入</Button>
         {onCancel && <Button className="entry-text-action" onPress={cancel}>取消</Button>}
       </div>
     </section>

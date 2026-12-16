@@ -8,6 +8,8 @@ const ts = require('typescript');
 // Exercise the real field callbacks. Dialog appearance is checked in the browser.
 function fieldHarness(value = 21, field = { label: '圆角', key: 'borderRadius', min: 0, max: 100, step: 1, hint: '' }) {
   let draft;
+  const refs = [];
+  let index = 0;
   const changes = [];
   const module = { exports: {} };
   const jsx = (type, props) => ({ type, props });
@@ -16,9 +18,11 @@ function fieldHarness(value = 21, field = { label: '圆角', key: 'borderRadius'
   vm.runInNewContext(code + '\nmodule.exports.ParameterField = ParameterField;', {
     module, exports: module.exports,
     require(name) {
-      if (name === 'react') return { useId: () => 'field', useEffect: () => {}, useState(initial) { if (draft === undefined) draft = initial; return [draft, next => { draft = next; }]; } };
+      if (name === 'react') return { useId: () => 'field', useEffect: () => {},
+        useRef(initial) { return refs[index++] ??= { current: initial }; },
+        useState(initial) { if (draft === undefined) draft = initial; return [draft, next => { draft = next; }]; } };
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
-      if (name.endsWith('glass-surface-settings')) return {};
+      if (['@/app/lib/glass-surface-settings','@/app/lib/appearance-types','./LiquidGlassSurface','./SquishSwitch','lucide-react'].includes(name)) return {};
       throw new Error('Unexpected dependency ' + name);
     },
   });
@@ -29,11 +33,22 @@ function fieldHarness(value = 21, field = { label: '圆角', key: 'borderRadius'
     for (const child of Array.isArray(children) ? children : [children]) { const found = findNumber(child); if (found) return found; }
     return null;
   }
-  const input = () => findNumber(module.exports.ParameterField({ field, value, onChange: next => changes.push(next) })).props;
-  return { changes, input, type(text) { input().onChange({ currentTarget: { value: text } }); }, setValue(next) { value = next; }, get draft() { return draft; } };
+  const input = () => {
+    index = 0;
+    return findNumber(module.exports.ParameterField({ field, value, onChange(next) { changes.push(next); value = next; } })).props;
+  };
+  input().onFocus({currentTarget:{select(){}}});
+  function type(text) {
+    const number = Number(text);
+    const steps = (number-field.min)/field.step;
+    const valid = Boolean(text.trim()) && Number.isFinite(number) && number>=field.min &&
+      number<=field.max && Math.abs(steps-Math.round(steps))<1e-8;
+    input().onChange({currentTarget:{value:text,valueAsNumber:number,validity:{valid}}});
+  }
+  return {changes, input, type, get draft() { return draft; }};
 }
 function key(value) {
-  return { key: value, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
+  return { key: value, nativeEvent:{isComposing:false}, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
 }
 test('leaving an unchanged numeric field does not dirty the settings', () => {
   const h = fieldHarness(); h.input().onBlur(); assert.deepEqual(h.changes, []);
@@ -43,11 +58,26 @@ test('Enter previews a valid draft and clamps it to the control limits', () => {
   const h = fieldHarness(); h.type('150'); const event = key('Enter'); h.input().onKeyDown(event);
   assert.deepEqual(h.changes, [100]); assert.equal(h.draft, '100'); assert.ok(event.prevented && event.stopped);
 });
-test('Escape retains an unfinished edit before native modal cancellation', () => {
-  const h = fieldHarness(); h.type('22'); const event = key('Escape'); h.input().onKeyDown(event);
-  assert.deepEqual(h.changes, [22]); assert.ok(event.prevented && event.stopped);
-  h.setValue(22); const next = key('Escape'); h.input().onKeyDown(next);
-  assert.equal(next.prevented, false); assert.deepEqual(h.changes, [22]);
+test('valid edits preview immediately and Escape restores the value on focus before modal cancellation', () => {
+  const h = fieldHarness(); h.type('22');
+  assert.deepEqual(h.changes, [22]);
+  const event = key('Escape'); h.input().onKeyDown(event);
+  assert.deepEqual(h.changes, [22, 21]); assert.ok(event.prevented && event.stopped);
+  assert.equal(h.draft, '21');
+  const next = key('Escape'); h.input().onKeyDown(next);
+  assert.equal(next.prevented, false); assert.deepEqual(h.changes, [22, 21]);
+});
+test('Enter commits the new restore point for further live edits', () => {
+  const h = fieldHarness(); h.type('24'); h.input().onKeyDown(key('Enter'));
+  h.type('38'); h.input().onKeyDown(key('Escape')); h.input().onBlur();
+  assert.equal(h.draft, '24');
+  assert.deepEqual(h.changes, [24,38,24]);
+});
+test('Escape during IME composition leaves the draft and the dialog alone', () => {
+  const h = fieldHarness(); h.type('23');
+  const event = key('Escape'); event.nativeEvent.isComposing = true;
+  h.input().onKeyDown(event);
+  assert.equal(event.prevented, false); assert.deepEqual(h.changes, [23]);
 });
 test('Escape on an unchanged field remains available to close the modal', () => {
   const h = fieldHarness(); const event = key('Escape'); h.input().onKeyDown(event);

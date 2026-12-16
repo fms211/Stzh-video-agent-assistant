@@ -337,8 +337,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
   margin: 0;
-  font-size: var(--text-body-size);
-  color: var(--foreground); line-height: var(--text-body-line); }
+  font-size: var(--text-dialog-size);
+  color: var(--foreground); line-height: var(--text-dialog-line); }
 
 .pc-drawer__head > button { flex-shrink: 0; }
 
@@ -445,8 +445,8 @@
 
 .pc-stepper__head h3 {
   margin: 0;
-  font-size: var(--text-body-size);
-  color: var(--foreground); line-height: var(--text-body-line); }
+  font-size: var(--text-dialog-size);
+  color: var(--foreground); line-height: var(--text-dialog-line); }
 
 .pc-steps {
   display: flex;

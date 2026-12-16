@@ -1,5 +1,6 @@
 "use client";
 
+import { ParameterRange } from "./ParameterRange";
 import SquishSwitch from "./SquishSwitch";
 import { useEffect, useState } from "react";
 import { DialogueLatticeLoader } from "./DialogueLatticeLoader";
@@ -11,7 +12,7 @@ export function DialogueLoaderSettingsPanel({ settings, onChange }: { settings: 
   useEffect(() => { setColorDraft(settings.color); setColorError(false); }, [settings.color]);
   const update = (patch: Partial<DialogueLoaderSettings>) => onChange(normalizeDialogueLoader({ ...settings, ...patch }));
   return <section className="dialogue-loader-settings" aria-label="对话等待动效参数">
-    <header className="galaxy-settings-panel__header"><div><h3>琉璃方块等待动效</h3><p>统一四模式的等待与思考提示。调整立即保存到当前账户的本机设置；此预览不调用模型。</p></div>
+    <header className="galaxy-settings-panel__header"><div><h3>等待动效</h3><p>四种创作模式共用这组等待提示。调整会自动保存在本机。</p></div>
       <a href="https://www.reactbits.dev/micro/lattice-loader" target="_blank" rel="noopener noreferrer">动效参考 ↗</a></header>
     <div className="dialogue-loader-settings__preview">
       <DialogueLatticeLoader settings={settings} live={false} label="已排队，等待服务器调度 · 动效预览" />
@@ -28,9 +29,10 @@ export function DialogueLoaderSettingsPanel({ settings, onChange }: { settings: 
         onBlur={() => setColorError(!/^#[0-9a-f]{6}$/i.test(colorDraft))} /></label>
       <span className="dialogue-loader-settings__hex">{settings.useThemeColor ? "跟随当前主题" : settings.color}</span></div>
     {colorError && <p role="alert">请输入完整的 #RRGGBB 颜色，例如 #2020eb。未保存的输入不会替换原颜色。</p>}
-    <div className="galaxy-settings-panel__grid">{DIALOGUE_LOADER_CONTROLS.map(field => <label key={field.key} className="galaxy-settings-panel__field"><span>{field.label}<output>{Number(settings[field.key].toFixed(2))}{field.unit}</output></span>
-      <input type="range" aria-label={field.label} min={field.min} max={field.max} step={field.step} value={settings[field.key]} onChange={e => update({ [field.key]:e.target.valueAsNumber })} /></label>)}</div>
+    <div className="galaxy-settings-panel__grid">{DIALOGUE_LOADER_CONTROLS.map(field => <ParameterRange key={field.key}
+      label={field.label} unit={field.unit} min={field.min} max={field.max} step={field.step}
+      value={settings[field.key]} onChange={n=>update({[field.key]:n})}/>)}</div>
     <div className="galaxy-settings-panel__presets"><button type="button" className="cws-btn" onClick={() => onChange({ ...DEFAULT_DIALOGUE_LOADER })}>恢复推荐参数</button></div>
-    <p className="galaxy-settings-panel__hint">使用3×3环绕点亮，保持真实状态文字。减少动画时显示静态方块；降低透明度时使用实色。小按钮中的方块缩小，颜色与节奏保持一致。</p>
+    <p className="galaxy-settings-panel__hint">启用「减少动画」后方块静止。启用「降低透明度」后使用实色。</p>
   </section>;
 }

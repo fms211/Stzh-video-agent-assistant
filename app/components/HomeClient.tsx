@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import SplashScreen from "./SplashScreen";
 import ChatFlow from "./ChatFlow";
 import StatsDashboard from "./StatsDashboard";
@@ -13,7 +13,7 @@ import EntryGateway from "./EntryGateway";
 import WorkspaceAuthDialog from "./WorkspaceAuthDialog";
 import CreativeStudio from "./CreativeStudio";
 import CreativeWorkspace from "./CreativeWorkspace";
-import ModelRoleCenter from "./ModelRoleCenter";
+import ModelRoleCenter, { type ModelRoleCenterHandle } from "./ModelRoleCenter";
 import { useAuth } from "./AuthProvider";
 import { loadSessions } from "@/app/lib/sync";
 import { dataOwnerFromUser, migrateLegacyWorkspaceData, ownerScope, workspaceDataKey } from "@/app/lib/data-owner";
@@ -33,8 +33,14 @@ import {
   type EntryEvent,
   type EntryState,
 } from "@/app/lib/entry-flow";
+import { WorkspaceView } from "@/app/lib/workspace-view";
 import type { WorkspacePage } from "./NavigationBar";
 import { migrateStartPage } from "@/app/lib/appearance-types";
+import { createWorkspaceNavigationGuard, type WorkspaceNavigationIntent, type WorkspaceNavigationRequest } from "@/app/lib/workspace-navigation-guard";
+import { ModalDialog } from "./ModalDialog";
+import { LiquidMaterialBackdrop } from "./LiquidMaterialBackdrop";
+
+const PAGE_LABELS: Record<WorkspacePage, string> = { studio: "创意工坊", modelCenter: "模型与角色", tasks: "任务中心", stats: "工作统计", gallery: "创作画廊" };
 
 // 兼容存量 localStorage 的 chat/opc 和已移除页面的起始页值。
 function migratePageFromPrefs(startPage: string): WorkspacePage {
@@ -69,6 +75,37 @@ export default function HomeClient() {
   const researchOwnerKind = researchOwner.kind;
   const researchOwnerUserId = researchOwner.kind === "account" ? researchOwner.userId : null;
   const wallpaperOwnerScope = ownerScope(researchOwner);
+  const navigationOwnerScope = researchOwnerUserId === null ? "guest" : `user:${researchOwnerUserId}`;
+  const workspaceView = useMemo(() => new WorkspaceView(navigationOwnerScope), [navigationOwnerScope]);
+  const navigationGuard = useMemo(() => createWorkspaceNavigationGuard(navigationOwnerScope), [navigationOwnerScope]);
+  const navigation = useSyncExternalStore(navigationGuard.subscribe, navigationGuard.getSnapshot, navigationGuard.getSnapshot);
+  useLayoutEffect(() => {
+    navigationGuard.activate();
+    return () => navigationGuard.dispose();
+  }, [navigationGuard]);
+  const commitNavigation = useCallback((intent: WorkspaceNavigationIntent) => {
+    if (intent.owner !== navigationOwnerScope) return;
+    if (intent.taskId && user) setTaskFocus({ id: intent.taskId, owner: user.id, revision: Date.now() });
+    if (intent.conversationId && user) setConversationFocus({ id: intent.conversationId, owner: user.id, revision: Date.now() });
+    setPage(intent.page);
+  }, [navigationOwnerScope, user]);
+  const requestNavigation = useCallback((request: WorkspaceNavigationRequest) => {
+    if (request.page === page && !request.taskId && !request.conversationId) return;
+    const intent = navigationGuard.request(request);
+    if (intent) commitNavigation(intent);
+  }, [page, navigationGuard, commitNavigation]);
+  const modelCenterRef = useRef<ModelRoleCenterHandle | null>(null);
+  const continueResearchEditing = useCallback(() => {
+    if (!navigationGuard.isActive()) return;
+    navigationGuard.continueEditing();
+    if (modelCenterRef.current?.resumeUnsavedEditing()) return;
+    requestAnimationFrame(() => {
+      if (!navigationGuard.isActive()) return;
+      const target = Array.from(document.querySelectorAll<HTMLElement>('[data-unsaved-navigation-focus]')).find(node => node.getClientRects().length)
+        || document.querySelector<HTMLElement>('.model-center [role="tab"][aria-selected="true"]');
+      target?.focus({ preventScroll: true });
+    });
+  }, [navigationGuard]);
   const wallpaperAppearanceKey = workspaceDataKey(researchOwner, "wallpaper-appearance");
   const researchAdapterRef = useRef<{ ownerKind: string; ownerUserId: number | null; adapter: ResearchRuntimeAdapter } | null>(null);
   const [ownedResearchAdapter, setOwnedResearchAdapter] = useState<{ owner: string; adapter: ResearchRuntimeAdapter } | null>(null);
@@ -218,10 +255,11 @@ export default function HomeClient() {
   return (
     <ProductShell
       phase={effectiveEntryState.phase}
+      onIntro={() => setEntryState(createInitialEntryState("splash", Boolean(user)))}
       accessMode={effectiveEntryState.accessMode}
       page={page}
-      onPageChange={setPage}
-      onOpenTask={id => { if (user) { setTaskFocus({ id, owner: user.id, revision: Date.now() }); setPage("tasks"); } }}
+      onPageChange={next => requestNavigation({ page: next })}
+      onOpenTask={id => { if (user) requestNavigation({ page: "tasks", taskId: id }); }}
       onAuthOpen={() => { if (user) setAuthView("account"); setAuthPromptOpen(true); }}
       reducedMotion={prefs.reducedMotion}
       particleEffects={prefs.particleEffects}
@@ -258,9 +296,13 @@ export default function HomeClient() {
           <PageTransition page={page}>
             <>
               <CreativeWorkspace
+                key={navigationOwnerScope}
+                viewState={workspaceView}
+                onConversationReset={handleReset}
                 accessMode={workspaceMode}
                 onAuthRequired={() => setAuthPromptOpen(true)}
-                onOpenModelCenter={() => setPage("modelCenter")}
+                onOpenModelCenter={() => requestNavigation({ page: "modelCenter" })}
+                onUnsavedResearchPlanChange={navigationGuard.reportDirty}
                 focusConversation={conversationFocus?.owner === user?.id ? conversationFocus : null}
                 researchAdapter={researchAdapter}
                 pluginCenterAdapter={pluginCenterAdapter}
@@ -268,22 +310,33 @@ export default function HomeClient() {
                 onWallpaperAppearanceChange={onWallpaperAppearanceChange}
               />
             </>
-            <ModelRoleCenter accessMode={workspaceMode} key={wallpaperOwnerScope} onAuthRequired={() => setAuthPromptOpen(true)} pluginCenterAdapter={pluginCenterAdapter} />
+            <ModelRoleCenter accessMode={workspaceMode} ref={modelCenterRef} key={wallpaperOwnerScope} onAuthRequired={() => setAuthPromptOpen(true)} pluginCenterAdapter={pluginCenterAdapter} onUnsavedChange={navigationGuard.reportDirty} />
             <TaskCenter accessMode={workspaceMode} onAuthRequired={() => setAuthPromptOpen(true)} focusTask={taskFocus?.owner === user?.id ? taskFocus : null}
-              onOpenConversation={id => { if (user) { setConversationFocus({ id, owner: user.id, revision: Date.now() }); setPage("studio"); } }} />
+              onOpenConversation={id => { if (user) requestNavigation({ page: "studio", conversationId: id }); }} />
             <section className="opc-section"><div className="opc-section-divider" /><StatsDashboard /></section>
             <section className="opc-section">
               <div className="opc-section-divider" />
               <h2 className="opc-section-title page-title"><span className="page-title__shiny">创作画廊</span></h2>
-              <p className="opc-section-sub">当前数据仓中的视频和图片</p>
-              <GalleryPanel />
+              <p className="opc-section-sub">浏览已生成的视频和图片。点击图片可放大预览。</p>
+              <GalleryPanel viewState={workspaceView} />
             </section>
           </PageTransition>
+
+          {navigation.pending && <ModalDialog className="rworkbench-exit-dialog liquid-material-host" label="切换页面前处理未保存修改" onClose={continueResearchEditing}>
+            <LiquidMaterialBackdrop />
+            <h3>有未保存的调整</h3>
+            <p>切换到{PAGE_LABELS[navigation.pending.page]}会放弃当前调整，已保存的内容仍保留。你也可以继续编辑。</p>
+            <div className="rworkbench-exit-dialog-actions">
+              <button type="button" className="rins-btn rins-btn-primary" autoFocus onClick={continueResearchEditing}>继续编辑</button>
+              <button type="button" className="rins-btn" onClick={() => { const intent = navigationGuard.discardAndNavigate(); if (intent) commitNavigation(intent); }}>放弃修改并切换</button>
+            </div>
+          </ModalDialog>}
 
           {authPromptOpen && (
             <WorkspaceAuthDialog label={user ? "管理账户" : "登录后继续创作"} onClose={() => setAuthPromptOpen(false)}>
                 <EntryGateway
                   compact
+                  onSignedOut={() => { setAuthPromptOpen(false); sendEntryEvent({ type: "RETURN_TO_GATEWAY", authenticated: false }); }}
                   authView={effectiveEntryState.authView === "account" && !user ? "login" : effectiveEntryState.authView}
                   onAuthViewChange={setAuthView}
                   onAuthenticated={handleAuthenticated}

@@ -8,10 +8,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { GripVertical, PanelLeftOpen, PanelRightOpen, Settings2 } from "lucide-react";
+import { GripVertical, MoreHorizontal, PanelLeftOpen, PanelRightOpen, Settings2, X } from "lucide-react";
 import { CozeDialogueSurface } from "./CozeDialogueSurface";
 import type { CozeDialogueState } from "@/app/lib/coze-dialogue-settings";
 import { CreativeParameterBar } from "./CreativeParameterBar";
+import { CreativeParameterDrawer } from "./CreativeParameterDrawer";
 import { CreativeImageParameterDrawer } from "./CreativeImageParameterDrawer";
 import { UnifiedCreativeComposer } from "./UnifiedCreativeComposer";
 import { CreativeContextInspector } from "./CreativeContextInspector";
@@ -20,8 +21,11 @@ import { WorkspaceSessionDock } from "./WorkspaceSessionDock";
 import LeftSidebar, { type HistorySession, type StagedFile } from "./LeftSidebar";
 import { ResearchWorkbench } from "./research-workbench/ResearchWorkbench";
 import { ResearchRunHistoryDialog } from "./research-workbench/ResearchRunHistoryDialog";
+import { forgetResearchEntry, restoreResearchEntry } from "@/app/lib/research-runtime/entry-recovery";
 import { AppearanceSettingsStudio } from "./AppearanceSettingsStudio";
 import { StudioMemoryManager } from "./StudioMemoryManager";
+import { ModalDialog } from "./ModalDialog";
+import { LiquidMaterialBackdrop } from "./LiquidMaterialBackdrop";
 import { useAuth } from "./AuthProvider";
 import { DEFAULT_WALLPAPER_APPEARANCE, emptyCreativeContext, type CreativeContext, type CreativeWorkspaceMode, type GlassSettings, type WallpaperAppearance } from "@/app/lib/appearance-types";
 import { useLiquidGlassSettings } from "./LiquidGlassProvider";
@@ -31,18 +35,24 @@ import { globalEnergyStore, useThemeEnergy } from "@/app/hooks/useThemeEnergy";
 import { dataOwnerFromUser, currentDataOwner } from "@/app/lib/data-owner";
 import type { ResearchRunSummary, ResearchRuntimeAdapter } from "@/app/lib/research-runtime/adapter";
 import type { ResearchLaunchInput } from "@/app/lib/research-runtime/types";
+import type { SubmissionReceipt } from "@/app/lib/composer-attachments";
+import type { WorkspaceView } from "@/app/lib/workspace-view";
 import type { AccessMode } from "@/app/lib/entry-flow";
 import { getThemeDefinition } from "@/app/lib/theme-registry";
 import { useWorkspaceTheme } from "@/app/hooks/useWorkspaceTheme";
 import { CREATIVE_MOTION } from "@/app/lib/creative-motion";
 import { useCreativeMotion } from "@/app/hooks/useCreativeMotion";
+import { useDialogueOrbit } from "@/app/visuals/useDialogueOrbit";
 import { reduceCreativeContext } from "@/app/lib/creative-context";
 import { emptyStudioInspector, updateStudioInspector, describeWorkflow, type AssistantInspectorState, type WorkflowInspectorState, type CollaborationInspectorState } from "@/app/lib/studio-inspector-state";
 
 type Props = {
+  viewState?: WorkspaceView;
+  onConversationReset?: () => void;
   accessMode: AccessMode;
   onAuthRequired: () => void;
   onOpenModelCenter?: () => void;
+  onUnsavedResearchPlanChange?: (dirty: boolean) => void;
   focusConversation?: { id: string; owner: number; revision: number } | null;
   researchAdapter: ResearchRuntimeAdapter | null;
   pluginCenterAdapter?: unknown;
@@ -65,7 +75,7 @@ function layoutIssueMessage(issue: LayoutPersistenceIssue) {
   return "当前布局调整尚未保存到本机；可恢复存储后重试。";
 }
 
-export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenModelCenter, focusConversation, researchAdapter, wallpaperAppearance = DEFAULT_WALLPAPER_APPEARANCE, onWallpaperAppearanceChange }: Props) {
+export default function CreativeWorkspace({ viewState, onConversationReset, accessMode, onAuthRequired, onOpenModelCenter, onUnsavedResearchPlanChange, focusConversation, researchAdapter, wallpaperAppearance = DEFAULT_WALLPAPER_APPEARANCE, onWallpaperAppearanceChange }: Props) {
   const { user } = useAuth();
   const currentOwner = dataOwnerFromUser(user);
   const ownerScope = currentOwner.kind === "account" ? `user:${currentOwner.userId}` : "guest";
@@ -81,13 +91,17 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
   const onCollaborationInspection = useCallback((value: CollaborationInspectorState) => {
     setInspection(previous => updateStudioInspector(previous, ownerScope, "collaboration", value));
   }, [ownerScope]);
-  const [mode, setMode] = useState<CreativeWorkspaceMode>("coze");
+  const previousView = viewState?.owner === ownerScope ? viewState.saved.studio : undefined;
+  const [mode, setMode] = useState<CreativeWorkspaceMode>(() => focusConversation ? "coze" : previousView?.mode ?? "coze");
   const [memoryOwner, setMemoryOwner] = useState<string | null>(null);
   if (memoryOwner !== null && (memoryOwner !== ownerScope || accessMode !== "authenticated")) setMemoryOwner(null);
-  const [context, setContext] = useState<CreativeContext>(() => emptyCreativeContext());
-  const [lastInsertedRevision, setLastInsertedRevision] = useState(0);
+  const [context, setContext] = useState<CreativeContext>(() => previousView?.context ?? emptyCreativeContext());
+  const [lastInsertedRevision, setLastInsertedRevision] = useState(previousView?.lastInsertedRevision ?? 0);
+  useEffect(() => {
+    if (viewState?.owner === ownerScope) viewState.remember({ studio: {context, lastInsertedRevision, mode} });
+  }, [viewState, ownerScope, context, lastInsertedRevision, mode]);
   const [insertRequestRevision, setInsertRequestRevision] = useState(0);
-  const [ownedCozeTaskStatus, setCozeTaskStatus] = useState<{ owner: string; active: boolean; label: string } | null>(null);
+  const [ownedCozeTaskStatus, setCozeTaskStatus] = useState<{ owner: string; active: boolean; label: string; phase?: string; progress?: number } | null>(null);
   const cozeTaskStatus = ownedCozeTaskStatus?.owner === ownerScope ? ownedCozeTaskStatus : null;
   const [cozeDialogue, setCozeDialogue] = useState<CozeDialogueState>({ scope: "", ready: false, hasMessages: false, firstSubmission: 0, panelOpen: false });
   const onDialogueStateChange = useCallback((next: CozeDialogueState) => {
@@ -117,6 +131,13 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
   const researchActiveKey = `tszh:v2:${ownerScope}:research-active-run`;
   const researchSelectionRevision = useRef(0);
   const researchLaunchPending = useRef<symbol | null>(null);
+  const [researchRecovery, setResearchRecovery] = useState<{ owner: string; adapter: ResearchRuntimeAdapter; revision: number; entryId: string | null; loading: boolean } | null>(null);
+  const currentResearchRecovery = researchRecovery?.owner === ownerScope && researchRecovery.adapter === researchAdapter ? researchRecovery : null;
+  const [recoveryActionsNotice, setRecoveryActionsNotice] = useState<typeof researchNotice>(null);
+  const researchRecoveryActionsOpen = !!researchLaunchError && recoveryActionsNotice === researchNotice;
+  const setResearchRecoveryActionsOpen = (open: boolean) => setRecoveryActionsNotice(open ? researchNotice : null);
+  const recoveryMenuButton = useRef<HTMLButtonElement>(null);
+  const historyFromRecoveryMenu = useRef(false);
 
   useLayoutEffect(() => {
     researchSelectionRevision.current++;
@@ -127,23 +148,29 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
     };
   }, [ownerScope, researchAdapter]);
 
-  useEffect(() => {
+  const retryResearchEntry = useCallback(async () => {
     const revision = ++researchSelectionRevision.current;
     const current = () => revision === researchSelectionRevision.current;
-    setResearchView(null);
-    setResearchLaunchError("");
-    let saved: string | null = null;
-    try { saved = ownerScope !== "guest" ? localStorage.getItem(researchActiveKey) : null; }
-    catch { setResearchLaunchError("无法读取本机研究入口，可从研究历史重新打开已保存的任务。"); }
-    if (saved && researchAdapter) {
-      void researchAdapter.getRun(saved).then((snapshot) => {
-        if (current()) setResearchView({ owner: ownerScope, adapter: researchAdapter, runId: snapshot.runId, input: snapshot.input });
-      }).catch((error) => {
-        if (current()) setResearchLaunchError(error instanceof Error ? error.message : "恢复研究任务失败");
-      });
-    }
-    return () => { researchSelectionRevision.current++; };
+    setResearchView(null); setResearchLaunchError(""); setResearchRecovery(null);
+    if (ownerScope === "guest" || !researchAdapter) return;
+    setResearchRecovery({ owner: ownerScope, adapter: researchAdapter, revision, entryId: null, loading: true });
+    const result = await restoreResearchEntry({ getItem: key => localStorage.getItem(key), removeItem: key => localStorage.removeItem(key) }, researchActiveKey, researchAdapter, current);
+    if (!current() || result.state === "cancelled") return;
+    if (result.state === "loaded") {
+      setResearchView({ owner: ownerScope, adapter: researchAdapter, runId: result.snapshot.runId, input: result.snapshot.input }); setResearchRecovery(null);
+    } else if (result.state === "failed") {
+      setResearchRecovery({ owner: ownerScope, adapter: researchAdapter, revision, entryId: result.entryId, loading: false }); setResearchLaunchError(result.message);
+    } else setResearchRecovery(null);
   }, [researchActiveKey, researchAdapter, ownerScope, setResearchLaunchError]);
+  useEffect(() => { void retryResearchEntry(); return () => { researchSelectionRevision.current++; }; }, [retryResearchEntry]);
+
+  const clearFailedResearchEntry = useCallback(() => {
+    if (!currentResearchRecovery?.entryId || currentResearchRecovery.revision !== researchSelectionRevision.current) return;
+    const result = forgetResearchEntry({ getItem: key => localStorage.getItem(key), removeItem: key => localStorage.removeItem(key) }, researchActiveKey, currentResearchRecovery.entryId);
+    if (result === "cleared") {
+      researchSelectionRevision.current++; setResearchRecovery(null); setResearchLaunchError("");
+    } else setResearchLaunchError(result === "changed" ? "最近研究入口已更新，原入口未清除。请重试读取新入口。" : "本机研究入口未能清除，可继续查看研究历史或重试。");
+  }, [currentResearchRecovery, researchActiveKey, setResearchLaunchError]);
   // 布局 store（owner-scoped 持久化）
   const layoutStorageKey = `tszh:v2:${ownerScope}:workspace-layout`;
   const [ownedLayout, setOwnedLayout] = useState(() => ({
@@ -168,6 +195,7 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
     active.persister.save(layoutStore.getSnapshot()); active.persister.flush();
   }, [layoutStore, ownerScope]);
   const viewportRef = useRef<HTMLDivElement>(null);
+  useDialogueOrbit(viewportRef, mode, !!researchRun);
   const [rightPanelContent, setRightPanelContent] = useState<"inspector" | "image-parameters">("inspector");
   const [rightOverlayOpen, setRightOverlayOpen] = useState(false);
   const [rightResizing, setRightResizing] = useState(false);
@@ -183,6 +211,31 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
 
   // 设置工作室
   const [studioOpen, setStudioOpen] = useState(false);
+  const compactParameters = layout.viewportWidth < 720 && mode === "coze" && currentCozeDialogue.hasMessages;
+  useEffect(() => {
+    const openVisuals = () => {
+      if (!document.querySelector("dialog[open]")) setStudioOpen(true);
+    };
+    const shortcut = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "F2" || event.isComposing || event.defaultPrevented ||
+          event.altKey || event.metaKey || event.ctrlKey || document.querySelector("dialog[open], [role=listbox]")) return;
+      event.preventDefault();
+      window.dispatchEvent(new Event("tszh:light-studio"));
+    };
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("glass") === "1") openVisuals();
+    if (url.searchParams.get("setup") === "1") {
+      url.searchParams.delete("setup");
+      window.history.replaceState(null, "", url);
+      openVisuals();
+    }
+    window.addEventListener("tszh:light-studio", openVisuals);
+    window.addEventListener("keydown", shortcut);
+    return () => {
+      window.removeEventListener("tszh:light-studio", openVisuals);
+      window.removeEventListener("keydown", shortcut);
+    };
+  }, []);
   const settingsTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileSessionTriggerRef = useRef<HTMLButtonElement>(null);
   const { reducedMotion } = useCreativeMotion();
@@ -314,7 +367,7 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       // Native dialogs own Escape. Let their cancel handler close or confirm
       // the foreground window without dismissing its background sidebar.
-      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      if (event.key !== "Escape" || event.isComposing || event.keyCode === 229 || event.defaultPrevented || document.querySelector("dialog[open]")) return;
       event.preventDefault();
       closeActiveOverlay();
     };
@@ -483,6 +536,12 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
     const currentScope = current.kind === "account" ? `user:${current.userId}` : "guest";
     if (currentScope === ownerScope) setOwnedCozeSending({ owner: ownerScope, sending });
   }, [ownerScope]);
+  const [receipt, settleSubmission] = useState<SubmissionReceipt | null>(null);
+  const [pendingFiles, setPendingFiles] = useState<File[]>(() => viewState?.owner===ownerScope ? viewState.saved.files ?? [] : []);
+  const changePending = useCallback((files: File[]) => {
+    if (viewState?.owner === ownerScope) viewState.remember({ files });
+    setPendingFiles(files);
+  },[viewState,ownerScope]);
   const cozeSubmit = useCallback((prompt: string, files: File[]) => {
     return coreSubmitRef.current?.(prompt, files) ?? false;
   }, []);
@@ -495,6 +554,7 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
     researchLaunchPending.current = token;
     const revision = ++researchSelectionRevision.current;
     const current = () => revision === researchSelectionRevision.current && researchLaunchPending.current === token;
+    setResearchRecovery(null);
     setResearchLaunchError("");
     try {
       const snapshot = await researchAdapter.createRun({ ...input, providerId: input.providerId || null, projectId: input.projectId || null });
@@ -513,17 +573,30 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
   }, [researchAdapter, accessMode, onAuthRequired, researchActiveKey, ownerScope, setResearchLaunchError]);
 
   const handleExitWorkbench = useCallback(() => {
-    researchSelectionRevision.current++;
+    const revision = ++researchSelectionRevision.current;
+    setResearchRecovery(null);
     setResearchView(null);
+    setMode("workflow");
     setResearchLaunchError("");
     try { localStorage.removeItem(researchActiveKey); }
     catch { setResearchLaunchError("已返回工坊，但本机最近任务入口未清除。刷新后可能再次恢复此任务；服务端任务没有被取消。"); }
+    requestAnimationFrame(() => {
+      if (revision !== researchSelectionRevision.current) return;
+      viewportRef.current?.querySelector<HTMLElement>('[data-testid="unified-composer"] [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+    });
   }, [researchActiveKey, setResearchLaunchError]);
 
   const openResearchHistory = useCallback(() => setResearchHistoryOpen(true), []);
-  const closeResearchHistory = useCallback(() => setResearchHistoryOpen(false), []);
+  const closeResearchHistory = useCallback(() => {
+    setResearchHistoryOpen(false);
+    if (historyFromRecoveryMenu.current) {
+      historyFromRecoveryMenu.current = false;
+      requestAnimationFrame(() => { recoveryMenuButton.current?.focus({ preventScroll: true }); });
+    }
+  }, []);
   const handleSelectResearchRun = useCallback((run: ResearchRunSummary) => {
     researchSelectionRevision.current++;
+    setResearchRecovery(null);
     setResearchLaunchError("");
     setResearchView({ owner: ownerScope, adapter: researchAdapter, runId: run.runId, input: run.input });
     setMode("workflow");
@@ -584,12 +657,33 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
 
   return (
     <section className={`cws-workspace${reducedMotion ? " is-reduced-motion" : ""}`} ref={viewportRef} data-testid="creative-workspace" data-energy-state={energyState} data-creative-mode={mode}>
-      {researchLaunchError && <p role="alert" className="cws-inspector__risk">{researchLaunchError}</p>}
+      {currentResearchRecovery?.loading && <p role="status" className="cws-inspector__note">正在读取最近研究入口…</p>}
+      {researchLaunchError && <div role="alert" className="cws-inspector__risk cws-research-recovery">
+        <p>{currentResearchRecovery ? `最近研究入口读取失败：${researchLaunchError}` : researchLaunchError}</p>
+        <div className="cws-research-recovery__actions">
+          {currentResearchRecovery && <button type="button" onClick={() => void retryResearchEntry()}>重试读取</button>}
+          <button type="button" onClick={openResearchHistory}>研究历史</button>
+          {currentResearchRecovery?.entryId && <button type="button" onClick={clearFailedResearchEntry} title="仅清除本设备最近入口，已保存研究记录仍保留">清除最近入口</button>}
+          <button type="button" className="cws-research-recovery__close" aria-label="关闭研究提示" onClick={() => setResearchLaunchError("")}><X size={16} aria-hidden="true" /></button>
+        </div>
+        <button type="button" ref={recoveryMenuButton} className="cws-research-recovery__menu" aria-label="处理研究入口" aria-haspopup="dialog" onClick={() => setResearchRecoveryActionsOpen(true)}><MoreHorizontal size={18} aria-hidden="true" /></button>
+      </div>}
+      {researchRecoveryActionsOpen && researchLaunchError && <ModalDialog className="rworkbench-exit-dialog liquid-material-host" label="处理研究入口" onClose={() => setResearchRecoveryActionsOpen(false)}>
+        <LiquidMaterialBackdrop /><h3>处理研究入口</h3><p>{researchLaunchError}</p>
+        <div className="cws-research-recovery__actions cws-research-recovery__dialog-actions">
+          {currentResearchRecovery && <button type="button" autoFocus onClick={() => { setResearchRecoveryActionsOpen(false); void retryResearchEntry(); }}>重试读取</button>}
+          <button type="button" onClick={() => { historyFromRecoveryMenu.current = true; setResearchRecoveryActionsOpen(false); openResearchHistory(); }}>研究历史</button>
+          {currentResearchRecovery?.entryId && <button type="button" onClick={() => { setResearchRecoveryActionsOpen(false); clearFailedResearchEntry(); }}>清除最近入口</button>}
+          <button type="button" onClick={() => { setResearchRecoveryActionsOpen(false); setResearchLaunchError(""); }}>关闭研究提示</button>
+        </div>
+      </ModalDialog>}
       {layoutNotice && <div className="auth-session-notice" role="status">
         <p>{layoutNotice}</p><button type="button" onClick={retryLayoutSave}>保存当前布局</button>
       </div>}
 
-      <div className="cws-parameter-bar-shell" inert={activeOverlay ? true : undefined}>
+      <CreativeParameterDrawer key={ownerScope} owner={ownerScope} compact={compactParameters}
+        blocked={Boolean(activeOverlay)} suspended={studioOpen || memoryOwner!==null || imageParametersOpen}
+        reduced={reducedMotion} summary={context.durationSeconds+"s · "+context.aspect}>
         <CreativeParameterBar
           context={context}
           onContextChange={setContext}
@@ -603,7 +697,7 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
           imageParametersTriggerRef={imageParametersTriggerRef}
           onOpenMemory={() => { if (!user || accessMode !== "authenticated") onAuthRequired(); else setMemoryOwner(ownerScope); }}
         />
-      </div>
+      </CreativeParameterDrawer>
 
       <div className="cws-mobile-tools" aria-label="工作区面板" inert={activeOverlay ? true : undefined}>
         <button ref={mobileSessionTriggerRef} type="button" aria-expanded={layout.leftMode === "overlay"} onClick={() => handleLeftModeChange("overlay")}><PanelLeftOpen size={16} />会话与文件</button>
@@ -619,6 +713,7 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
               adapter={researchAdapter}
               runId={researchRunId}
               onExit={handleExitWorkbench}
+              onUnsavedPlanChange={onUnsavedResearchPlanChange}
               promptPane={null}
             />
           </div>
@@ -642,6 +737,8 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
             <LeftSidebar
               forceOpen
               files={dockState.files}
+              pendingFiles={pendingFiles}
+              onRemovePending={cozeSending ? undefined : (index)=>changePending(pendingFiles.filter((_,i)=>i!==index))}
               onFileClick={dockState.onFileClick}
               onClear={dockState.onClearFiles}
               sessions={dockState.sessions}
@@ -662,6 +759,8 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
           <div className="cws-conversation" hidden={mode !== "coze"} aria-hidden={mode !== "coze"} inert={mode !== "coze" ? true : undefined}>
           <CozeDialogueSurface active={mode === "coze"} conversation={currentCozeDialogue}>
           <CreativeConversationCore
+            onReset={onConversationReset}
+            onSubmitResult={settleSubmission}
             creativeContext={context}
             accessMode={accessMode}
             focusConversation={focusConversation}
@@ -679,6 +778,7 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
           </CozeDialogueSurface>
           </div>
           <UnifiedCreativeComposer
+            viewState={viewState}
             mode={mode}
             onModeChange={setMode}
             accessMode={accessMode}
@@ -686,6 +786,9 @@ export default function CreativeWorkspace({ accessMode, onAuthRequired, onOpenMo
             onOpenModelCenter={onOpenModelCenter}
             context={context}
             onCozeSubmit={cozeSubmit}
+            receipt={receipt}
+            pendingFiles={pendingFiles}
+            onPendingChange={changePending}
             disabled={cozeSending}
             onCollabDispatched={() => {}}
             onLaunchRuntime={handleLaunchRuntime}

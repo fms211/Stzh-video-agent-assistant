@@ -62,7 +62,7 @@ export function SourcesTab({ sources }: Props) {
               )}
               <span className="rtab-source-title">{source.title}</span>
               <span className={`rtab-source-trust rtab-source-trust-${source.trust}`}>
-                {source.sourceType === "plugin" ? "插件资料 · 待核对" : source.trust === "project_knowledge" ? "项目知识库" : source.title.includes("演示") ? "演示来源" : "网页资料 · 待核对"}
+                {source.sourceType === "plugin" ? "插件资料 · 待核对" : source.trust === "shared_knowledge" ? "共享知识库" : source.trust === "project_knowledge" ? "项目知识库" : source.title.includes("演示") ? "演示来源" : "网页资料 · 待核对"}
               </span>
             </div>
             <p className="rtab-source-excerpt">{source.excerpt}</p>

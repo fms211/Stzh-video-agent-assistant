@@ -1,11 +1,14 @@
 "use client";
+
+import { toast } from "./Toast";
+import { useCompositionGuard } from "@/app/hooks/useCompositionGuard";
 import { MaterialSelect } from "@/app/components/MaterialSelect";
 
-import { FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { Bot, Boxes, KeyRound, Plus, PlugZap, RefreshCw, ShieldAlert, Sparkles, Trash2, UserRoundCog } from "lucide-react";
 import { captureCreativeApi, creativeApi, type AgentRole, type SafeProvider } from "@/app/lib/creative-agent-api";
 import type { PluginCenterAdapter } from "@/app/lib/plugin-center/adapter";
-import PluginCenter from "@/app/components/plugin-center/PluginCenter";
+import PluginCenter, { type PluginProjectDraft } from "@/app/components/plugin-center/PluginCenter";
 import { PluginSlot } from "@/app/components/plugin-slots/PluginSlot";
 import type { AccessMode } from "@/app/lib/entry-flow";
 import { emptyProvider, PROVIDER_PRESETS } from "@/app/lib/provider-presets";
@@ -15,6 +18,7 @@ import { ModalDialog } from "./ModalDialog";
 import { LiquidMaterialBackdrop } from "./LiquidMaterialBackdrop";
 
 type RoleCard = Pick<AgentRole, "name" | "prompt" | "capabilities"> & { defaultProviderId?: string | null; enabled?: boolean };
+const emptyRole = (): RoleCard => ({ name: "", prompt: "", capabilities: [], defaultProviderId: null });
 type Plugin = { id: string; name: string; version: string; enabled: number; change_note: string };
 
 type MainTab = "models" | "roles" | "plugins";
@@ -28,7 +32,9 @@ function readInitialTab(): MainTab {
   return value === "roles" || value === "plugins" ? value : "models";
 }
 
-export default function ModelRoleCenter({ accessMode, onAuthRequired, pluginCenterAdapter }: { accessMode: AccessMode; onAuthRequired: () => void; pluginCenterAdapter?: PluginCenterAdapter | null }) {
+export type ModelRoleCenterHandle = { resumeUnsavedEditing: () => boolean };
+export default function ModelRoleCenter({ accessMode, onAuthRequired, pluginCenterAdapter, onUnsavedChange, ref }: { accessMode: AccessMode; onAuthRequired: () => void; pluginCenterAdapter?: PluginCenterAdapter | null; onUnsavedChange?: (dirty: boolean) => void; ref?: Ref<ModelRoleCenterHandle> }) {
+  const composition = useCompositionGuard();
   const authenticated = accessMode === "authenticated";
   const [mainTab, setMainTab] = useState<MainTab>(readInitialTab);
   const [providers, setProviders] = useState<SafeProvider[]>([]);
@@ -50,10 +56,103 @@ export default function ModelRoleCenter({ accessMode, onAuthRequired, pluginCent
   const [deletionUnconfirmed, setDeletionUnconfirmed] = useState(false);
   const deletionTitleId = useId();
   const deletionDescriptionId = useId();
+  const [providerBaseline, setProviderBaseline] = useState(emptyProvider);
+  const [discardProviderAction, setDiscardProviderAction] = useState<(() => void) | null>(null);
+  const [roleBaseline, setRoleBaseline] = useState<RoleCard>(emptyRole);
+  const [projectDraftName, setProjectDraftName] = useState("");
+  const [projectListRevision, setProjectListRevision] = useState(0);
+  const formDrafts = useRef({ provider: false, role: false, projectName: "" });
+  const providerDirty = JSON.stringify(providerForm) !== JSON.stringify(providerBaseline);
+  const roleDirty = JSON.stringify(roleForm) !== JSON.stringify(roleBaseline) || !!roleBrief.trim() || !!candidate;
+  const projectDirty = !!projectDraftName.trim();
+  useLayoutEffect(() => { formDrafts.current = { provider: providerDirty, role: roleDirty, projectName: projectDraftName }; }, [providerDirty, roleDirty, projectDraftName]);
+  const publishDirty = () => onUnsavedChange?.(authenticated && (formDrafts.current.provider || formDrafts.current.role || !!formDrafts.current.projectName.trim()));
+  useEffect(() => { onUnsavedChange?.(authenticated && (providerDirty || roleDirty || projectDirty)); }, [authenticated, providerDirty, roleDirty, projectDirty, onUnsavedChange]);
+  useEffect(() => () => onUnsavedChange?.(false), [onUnsavedChange]);
+  const changeProviderForm = (value: typeof providerForm) => {
+    setProviderForm(value);
+    formDrafts.current.provider = JSON.stringify(value) !== JSON.stringify(providerBaseline); publishDirty();
+  };
+  const loadProviderForm = (value: typeof providerForm, id: string | null) => {
+    setProviderForm(value); setProviderBaseline(value); setEditingProviderId(id);
+    formDrafts.current.provider = false; publishDirty();
+  };
+  const requestProviderChange = (action: () => void) => {
+    if (providerDirty) setDiscardProviderAction(() => action); else action();
+  };
+  const changeRoleForm = (value: RoleCard) => {
+    setRoleForm(value);
+    formDrafts.current.role = JSON.stringify(value) !== JSON.stringify(roleBaseline) || !!roleBrief.trim() || !!candidate; publishDirty();
+  };
+  const changeRoleBrief = (value: string) => {
+    setRoleBrief(value);
+    formDrafts.current.role = JSON.stringify(roleForm) !== JSON.stringify(roleBaseline) || !!value.trim() || !!candidate; publishDirty();
+  };
+  const changeCandidate = (value: RoleCard) => { setCandidate(value); formDrafts.current.role = true; publishDirty(); };
+  const loadRoleForm = (value: RoleCard, id: string | null) => {
+    setRoleForm(value); setRoleBaseline(value); setEditingRoleId(id); setCandidate(null); setRoleBrief("");
+    formDrafts.current.role = false; publishDirty();
+  };
+  const requestRoleChange = (action: () => void) => {
+    if (roleDirty) setDiscardProviderAction(() => action); else action();
+  };
   const mounted = useRef(true);
   const requests = useRef(new Set<AbortController>());
   const latestRead = useRef<AbortController | null>(null);
   const operation = useRef<AbortController | null>(null);
+  const centerElement = useRef<HTMLElement | null>(null);
+  const editingFrom=useRef<{id:string;tab:MainTab} | null>(null);
+  useLayoutEffect(()=>{
+    const root=centerElement.current;
+    if (!root || busy || reading) return;
+    const id=mainTab==="models" ? editingProviderId : mainTab==="roles" ? editingRoleId : null;
+    const previous=editingFrom.current;
+    if(previous && previous.tab!==mainTab)editingFrom.current=null;
+    if(id && previous?.id===id && previous.tab===mainTab)return;
+    const row=previous?.tab===mainTab
+      ? Array.from(root.querySelectorAll<HTMLElement>("[data-record-id]")).find(node=>node.dataset.recordId===previous.id) : null;
+    const target=id?root.querySelector<HTMLElement>("[data-unsaved-navigation-focus]"):row?.querySelector<HTMLElement>("button");
+    editingFrom.current=id ? {id,tab:mainTab}:null;
+    if(!target)return;
+    const handle=requestAnimationFrame(()=>{
+      if(!target.isConnected)return;
+      const block=id?target.closest("form"):row;
+      (block || target).scrollIntoView({block:id?"start":"nearest",behavior:"instant"});
+      target.focus({preventScroll:true});
+      if(!id && row && !window.matchMedia("(prefers-reduced-motion: reduce)").matches && document.documentElement.dataset.reducedMotion!=="true")
+        row.animate([{backgroundColor:"#33548275"},{backgroundColor:getComputedStyle(row).backgroundColor}],{duration:240});
+    });
+    return ()=>cancelAnimationFrame(handle);
+  },[busy,reading,mainTab,editingProviderId,editingRoleId]);
+  const projectDraft: PluginProjectDraft = {
+    name: projectDraftName,
+    onChange(value) { setProjectDraftName(value); formDrafts.current.projectName = value; publishDirty(); },
+    onSaved(submittedName) {
+      if (!mounted.current) return;
+      if (formDrafts.current.projectName.trim() === submittedName) {
+        formDrafts.current.projectName = ""; setProjectDraftName(""); publishDirty();
+      }
+      setProjectListRevision(revision => revision + 1);
+    },
+  };
+  useImperativeHandle(ref, () => ({
+    resumeUnsavedEditing() {
+      if (!mounted.current || !authenticated) return false;
+      const dirty = { models: formDrafts.current.provider, roles: formDrafts.current.role, plugins: !!formDrafts.current.projectName.trim() };
+      const target = dirty[mainTab] ? mainTab : (["models", "roles", "plugins"] as const).find(tab => dirty[tab]);
+      if (!target) return false;
+      setMainTab(target);
+      requestAnimationFrame(() => {
+        if (!mounted.current) return;
+        const selector = target === "plugins" ? '[aria-label="新项目名称"]'
+          : target === "roles" && roleBrief.trim() && !candidate && JSON.stringify(roleForm) === JSON.stringify(roleBaseline)
+            ? '[aria-label="角色生成说明"]' : '[data-unsaved-navigation-focus]';
+        const node = Array.from(centerElement.current?.querySelectorAll<HTMLElement>(selector) || []).find(node => node.getClientRects().length);
+        node?.focus({ preventScroll: true });
+      });
+      return true;
+    },
+  }), [authenticated, mainTab, roleBrief, candidate, roleForm, roleBaseline]);
 
   const refresh = useCallback(async (initiator?: AbortController) => {
     if (!mounted.current || !authenticated || (operation.current && operation.current !== initiator)) return false;
@@ -145,7 +244,7 @@ export default function ModelRoleCenter({ accessMode, onAuthRequired, pluginCent
     await runOperation(async (request, current) => {
       await request(editingProviderId ? `/api/model-providers/${encodeURIComponent(editingProviderId)}` : "/api/model-providers", { method: editingProviderId ? "PUT" : "POST", body: JSON.stringify({ ...providerForm, contextWindowTokens: providerForm.contextWindowTokens.trim() ? Number(providerForm.contextWindowTokens) : null, maxOutputTokens: Number(providerForm.maxOutputTokens), safetyMarginTokens: Number(providerForm.safetyMarginTokens) }) });
       if (!current()) return;
-      setProviderForm(emptyProvider); setEditingProviderId(null); setProviderFormVersion(version=>version+1); setStatus("模型已保存。修改连接配置后需要重新验证；密钥不会回传。");
+      loadProviderForm(emptyProvider, null); setProviderFormVersion(version=>version+1); setStatus("模型已保存。修改连接配置后需要重新验证；密钥不会回传。");
     }, "保存失败");
   };
   const testProvider = async (id: string) => {
@@ -164,33 +263,38 @@ export default function ModelRoleCenter({ accessMode, onAuthRequired, pluginCent
   const saveRole = async (event: FormEvent) => {
     event.preventDefault(); const value = candidate || roleForm;
     await runOperation(async (request, current) => {
-      await request(editingRoleId ? `/api/agent-roles/${encodeURIComponent(editingRoleId)}` : "/api/agent-roles", { method: editingRoleId ? "PUT" : "POST", body: JSON.stringify(value) });
+      const saved = await request<{role:{id:string}}>(editingRoleId ? `/api/agent-roles/${encodeURIComponent(editingRoleId)}` : "/api/agent-roles", { method: editingRoleId ? "PUT" : "POST", body: JSON.stringify(value) });
       if (!current()) return;
-      setCandidate(null); setEditingRoleId(null); setRoleForm({ name: "", prompt: "", capabilities: [], defaultProviderId: null }); setStatus("角色已保存到你的个人角色库。");
+      editingFrom.current = { id: saved.role.id, tab: "roles" };
+      loadRoleForm(emptyRole(), null);
+      toast.success("角色已保存到个人角色库");
     }, "保存角色失败");
   };
   const editProvider = (provider: SafeProvider) => {
-    setEditingProviderId(provider.id);
+    requestProviderChange(() => {
     const preset = PROVIDER_PRESETS.find(item=>item.baseUrl===provider.baseUrl && item.protocol===provider.protocol);
     setProviderFormVersion(version=>version+1);
-    setProviderForm({ name: provider.name, protocol: provider.protocol, baseUrl: provider.baseUrl, model: provider.model, apiKey: "", makeActive: provider.isActive, vendorId: provider.vendorId || preset?.vendorId || "custom", websiteUrl: provider.websiteUrl || preset?.websiteUrl || "", thinkingMode: provider.thinkingMode || "default", contextWindowTokens: provider.contextWindowTokens == null ? "" : String(provider.contextWindowTokens), maxOutputTokens: String(provider.maxOutputTokens ?? 2000), safetyMarginTokens: String(provider.safetyMarginTokens ?? 1024), outputTokenParameter: provider.outputTokenParameter || "max_tokens" });
+    loadProviderForm({ name: provider.name, protocol: provider.protocol, baseUrl: provider.baseUrl, model: provider.model, apiKey: "", makeActive: provider.isActive, vendorId: provider.vendorId || preset?.vendorId || "custom", websiteUrl: provider.websiteUrl || preset?.websiteUrl || "", thinkingMode: provider.thinkingMode || "default", contextWindowTokens: provider.contextWindowTokens == null ? "" : String(provider.contextWindowTokens), maxOutputTokens: String(provider.maxOutputTokens ?? 2000), safetyMarginTokens: String(provider.safetyMarginTokens ?? 1024), outputTokenParameter: provider.outputTokenParameter || "max_tokens" }, provider.id);
     setStatus("");
+    });
   };
   const editRole = (role: AgentRole) => {
-    setEditingRoleId(role.id); setCandidate(null);
-    setRoleForm({ name: role.name, prompt: role.prompt, capabilities: [...role.capabilities], defaultProviderId: role.defaultProviderId, enabled: role.enabled });
+    requestRoleChange(() => {
+    loadRoleForm({ name: role.name, prompt: role.prompt, capabilities: [...role.capabilities], defaultProviderId: role.defaultProviderId, enabled: role.enabled }, role.id);
     setStatus("");
+    });
   };
   const mutateItem = async (path: string, method: "PUT" | "DELETE", body?: Record<string, unknown>) => {
     return runOperation(async (request, current) => {
       await request(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
       if (!current()) return;
       const deletedId = method === "DELETE" ? decodeURIComponent(path.slice(path.lastIndexOf("/") + 1)) : null;
-      if (deletedId && deletedId === editingProviderId) { setEditingProviderId(null); setProviderForm(emptyProvider); }
-      if (deletedId && deletedId === editingRoleId) { setEditingRoleId(null); setCandidate(null); setRoleForm({ name: "", prompt: "", capabilities: [], defaultProviderId: null }); }
+      if (deletedId && deletedId === editingProviderId) loadProviderForm(emptyProvider, null);
+      if (deletedId && deletedId === editingRoleId) loadRoleForm(emptyRole(), null);
       const deletedProviderId = path.startsWith("/api/model-providers/") ? deletedId : null;
       if (deletedProviderId) {
         setRoleForm(current => current.defaultProviderId === deletedProviderId ? { ...current, defaultProviderId: null } : current);
+        setRoleBaseline(current => current.defaultProviderId === deletedProviderId ? { ...current, defaultProviderId: null } : current);
         setCandidate(current => current?.defaultProviderId === deletedProviderId ? { ...current, defaultProviderId: null } : current);
       }
       setStatus(deletedProviderId ? "模型已删除，相关角色改为跟随当前激活模型；已有运行快照保留。" : method === "DELETE" ? "已删除。" : "已更新。");
@@ -208,22 +312,31 @@ export default function ModelRoleCenter({ accessMode, onAuthRequired, pluginCent
     else { setDeletionError(result.message || "删除结果尚未确认，请返回列表核对。"); setDeletionUnconfirmed(result.state === "unconfirmed"); }
   };
   if (!authenticated) {
-    return <section className="model-center"><header className="model-center__hero"><div><span><UserRoundCog size={14} /> 账号能力</span><h1 className="page-title"><span className="page-title__shiny">模型与角色中心</span></h1><p>登录后可安全托管模型密钥、创建角色并配置项目编队。</p></div><button type="button" onClick={onAuthRequired}><KeyRound size={16} />登录后配置</button></header>
+    return <section className="model-center" ref={centerElement}><header className="model-center__hero"><div><span><UserRoundCog size={14} /> 账号能力</span><h1 className="page-title"><span className="page-title__shiny">模型与角色</span></h1><p>登录后可安全托管模型密钥、创建角色并配置项目编队。</p></div><button type="button" onClick={onAuthRequired}><KeyRound size={16} />登录后配置</button></header>
       <MainTabs mainTab={mainTab} setMainTab={setMainTab} />
-      {mainTab === "plugins" && <PluginsTabBody pluginCenterAdapter={pluginCenterAdapter} accessMode={accessMode} onAuthRequired={onAuthRequired} legacyPlugins={plugins} />}
+      {mainTab === "plugins" && <PluginsTabBody pluginCenterAdapter={pluginCenterAdapter} accessMode={accessMode} onAuthRequired={onAuthRequired} legacyPlugins={plugins} projectDraft={projectDraft} refreshRevision={projectListRevision} />}
     </section>;
   }
-  return <section className="model-center"><header className="model-center__hero"><div><span><UserRoundCog size={14} /> 个人模型工作台</span><h1 className="page-title"><span className="page-title__shiny">模型与角色中心</span></h1><p>在这里托管非 Coze 模型、维护个人角色库；密钥是一次性写入，不会出现在页面、日志或运行记录中。</p></div><button type="button" className="edge-glow--interactive" disabled={busy || reading} onClick={() => { setStatus(""); void refresh(); }} aria-label="刷新模型与角色中心"><RefreshCw size={16} />刷新</button></header>
+  return <section className="model-center" ref={centerElement}><header className="model-center__hero"><div><span><UserRoundCog size={14} /> 创作配置</span><h1 className="page-title"><span className="page-title__shiny">模型与角色</span></h1><p>{mainTab==="models" ? "添加模型连接，验证后供助手和工作流使用。" : mainTab==="roles" ? "管理个人角色与分工，项目中可以单独调整。" : "查找插件、核对权限并管理项目中启用的版本。"}</p></div><button type="button" className="edge-glow--interactive" disabled={busy || reading} onClick={() => { setStatus(""); if (mainTab === "plugins") setProjectListRevision(revision => revision + 1); void refresh(); }} aria-label="刷新模型与角色中心"><RefreshCw size={16} />刷新</button></header>
     <MainTabs mainTab={mainTab} setMainTab={setMainTab} />
     {busy && <p className="model-center__status" role="status">正在处理操作，请稍候…</p>}
     {reading && !busy && <p className="model-center__status" role="status">正在读取模型与角色…</p>}
     {status && <p className="model-center__status" role="status">{status}</p>}
-    {mainTab === "models" && <div className="model-center__grid"><section className="center-card center-card--models edge-glow edge-glow-subtle"><header><div><KeyRound size={18} /><h2>已托管模型</h2></div><small>服务端加密 · 按账号隔离</small></header><div className="provider-list">{providers.length ? providers.map((provider) => <article key={provider.id}><div><b>{provider.name}{provider.isActive ? " · 默认" : ""}</b><span>{provider.model} · {provider.protocol}</span></div><small>{provider.hasSecret ? `已保存密钥 •••• ${provider.keyLast4 || ""}` : "需要重新录入密钥"}</small><div className="provider-list__actions"><button type="button" disabled={busy} onClick={() => editProvider(provider)}>编辑</button><button type="button" disabled={busy || editingProviderId === provider.id} onClick={() => void mutateItem(`/api/model-providers/${encodeURIComponent(provider.id)}`, "PUT", { makeActive: !provider.isActive })}>{provider.isActive ? "取消默认" : "设为默认"}</button><button type="button" className="edge-glow--interactive" onClick={() => void testProvider(provider.id)} disabled={busy}><StatusGlow value={provider.verifiedAt || ""} success={!!provider.verifiedAt}>{provider.verifiedAt ? "已验证" : "验证连接"}</StatusGlow></button><button type="button" className="danger" disabled={busy} aria-label={`删除模型 ${provider.name}`} onClick={() => requestDeletion({ kind: "provider", id: provider.id, name: provider.name })}> <Trash2 size={14} /></button></div></article>) : <p className="center-empty">{loaded ? "还没有模型连接。选择厂商 → 配置连接与密钥 → 获取模型 → 保存连接。" : reading ? "正在读取已保存的模型连接…" : "模型连接尚未读取成功，请点击页面上方刷新。"}</p>}</div><ModelProviderForm key={`${editingProviderId || "new"}:${providerFormVersion}`} value={providerForm} editingProviderId={editingProviderId} hasSavedSecret={!!editingProviderId && providers.some(provider=>provider.id===editingProviderId && provider.hasSecret)} busy={busy} onChange={setProviderForm} onSubmit={saveProvider} onCancel={() => { setEditingProviderId(null);setProviderForm(emptyProvider); }} /></section>
+    {mainTab === "models" && <div className="model-center__grid"><section className="center-card center-card--models edge-glow edge-glow-subtle"><header><div><KeyRound size={18} /><h2>已托管模型</h2></div><small>服务端加密 · 按账号隔离</small></header><div className="provider-list">{providers.length ? providers.map((provider) => <article key={provider.id} data-record-id={provider.id}><div><b>{provider.name}{provider.isActive ? " · 默认" : ""}</b><span>{provider.model} · {provider.protocol}</span></div><small>{provider.hasSecret ? `已保存密钥 •••• ${provider.keyLast4 || ""}` : "需要重新录入密钥"}</small><div className="provider-list__actions"><button type="button" disabled={busy} onClick={() => editProvider(provider)}>编辑</button><button type="button" disabled={busy || editingProviderId === provider.id} onClick={() => void mutateItem(`/api/model-providers/${encodeURIComponent(provider.id)}`, "PUT", { makeActive: !provider.isActive })}>{provider.isActive ? "取消默认" : "设为默认"}</button><button type="button" className="edge-glow--interactive" onClick={() => void testProvider(provider.id)} disabled={busy}><StatusGlow value={provider.verifiedAt || ""} success={!!provider.verifiedAt}>{provider.verifiedAt ? "已验证" : "验证连接"}</StatusGlow></button><button type="button" className="danger" disabled={busy} aria-label={`删除模型 ${provider.name}`} onClick={() => requestDeletion({ kind: "provider", id: provider.id, name: provider.name })}> <Trash2 size={14} /></button></div></article>) : <p className="center-empty">{loaded ? "请在下方选择厂商并配置第一条模型连接。" : reading ? "正在读取已保存的模型连接…" : "模型连接尚未读取成功，请点击页面上方刷新。"}</p>}</div><ModelProviderForm key={`${editingProviderId || "new"}:${providerFormVersion}`} value={providerForm} editingProviderId={editingProviderId} hasSavedSecret={!!editingProviderId && providers.some(provider=>provider.id===editingProviderId && provider.hasSecret)} busy={busy} dirty={providerDirty} onChange={changeProviderForm} onSubmit={saveProvider} onCancel={() => requestProviderChange(() => { loadProviderForm(emptyProvider, null); setProviderFormVersion(version => version + 1); })} /></section>
     </div>}
     {mainTab === "roles" && <div className="model-center__grid">
-      <section className="center-card center-card--roles edge-glow edge-glow-subtle"><header><div><Bot size={18} /><h2>个人角色库</h2></div><small>项目可复制并覆写，不修改原角色</small></header><div className="role-list">{roles.length ? roles.map((role) => <article key={role.id}><b>{role.name}{role.enabled ? "" : " · 已停用"}</b><p>{role.prompt}</p><div>{role.capabilities.map((capability) => <span key={capability}>{capability}</span>)}</div><div className="role-list__actions"><button type="button" disabled={busy} onClick={() => editRole(role)}>编辑</button><button type="button" disabled={busy || editingRoleId === role.id} onClick={() => void mutateItem(`/api/agent-roles/${encodeURIComponent(role.id)}`, "PUT", { enabled: !role.enabled })}>{role.enabled ? "停用" : "启用"}</button><button type="button" className="danger" disabled={busy} aria-label={`删除${role.name}`} onClick={() => requestDeletion({ kind: "role", id: role.id, name: role.name })}><Trash2 size={14} /></button></div></article>) : <p className="center-empty">{loaded ? "还没有角色。标准协作会临时使用主管、研究、创意、审校四角色。" : reading ? "正在读取个人角色库…" : "角色库尚未读取成功，请点击页面上方刷新。"}</p>}</div><div className="role-generator" inert={busy} aria-busy={busy}><h3><Sparkles size={15} />让 AI 生成角色卡</h3><textarea className="collab-border-flow" value={roleBrief} onChange={(event) => setRoleBrief(event.target.value)} placeholder="例如：我需要一个擅长分析国风短片服装与材质一致性的角色。" /><button type="button" className="edge-glow--interactive" onClick={() => void generateRoleCard()} disabled={busy || !roleBrief.trim()}>AI 生成角色卡</button></div><form className="role-form" onSubmit={saveRole} inert={busy} aria-busy={busy}><h3>{editingRoleId ? "编辑角色" : "新增角色"}</h3>{candidate && <div className="candidate-card"><strong>待确认角色卡</strong><label>名称<input className="collab-border-flow" value={candidate.name} onChange={(event) => setCandidate({ ...candidate, name: event.target.value })} /></label><label>角色提示词<textarea className="collab-border-flow" value={candidate.prompt} onChange={(event) => setCandidate({ ...candidate, prompt: event.target.value })} /></label><label>能力标签（逗号分隔）<input className="collab-border-flow" value={candidate.capabilities.join(", ")} onChange={(event) => setCandidate({ ...candidate, capabilities: event.target.value.split(/[,，]/).map((item) => item.trim()) })} /></label></div>} {!candidate && <><label>手动角色名称<input className="collab-border-flow" value={roleForm.name} onChange={(event) => setRoleForm({ ...roleForm, name: event.target.value })} /></label><label>角色提示词<textarea className="collab-border-flow" value={roleForm.prompt} onChange={(event) => setRoleForm({ ...roleForm, prompt: event.target.value })} /></label><label>能力标签（逗号分隔）<input className="collab-border-flow" value={roleForm.capabilities.join(", ")} onChange={(event) => setRoleForm({ ...roleForm, capabilities: event.target.value.split(/[,，]/).map(item => item.trim()) })} /></label></>}<label>角色默认模型<MaterialSelect aria-label="绑定模型" className="collab-border-flow" value={(candidate || roleForm).defaultProviderId || ""} onValueChange={selectedValue => candidate ? setCandidate({ ...candidate, defaultProviderId: selectedValue || null }) : setRoleForm({ ...roleForm, defaultProviderId: selectedValue || null })}><option value="">跟随当前激活模型</option>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name} · {provider.model}</option>)}</MaterialSelect></label><button type="submit" className="edge-glow--interactive" disabled={busy || !(candidate ? candidate.name && candidate.prompt : roleForm.name && roleForm.prompt)}><Plus size={16} />{editingRoleId ? "保存修改" : "确认保存角色"}</button>{(editingRoleId || candidate) && <button type="button" disabled={busy} onClick={() => { setEditingRoleId(null); setCandidate(null); setRoleForm({ name: "", prompt: "", capabilities: [], defaultProviderId: null }); }}>{editingRoleId ? "取消编辑" : "取消角色草稿"}</button>}</form></section>
+      <section className="center-card center-card--roles edge-glow edge-glow-subtle"><header><div><Bot size={18} /><h2>个人角色库</h2></div><small>复制到项目后可单独调整</small></header><div className="role-list">{roles.length ? roles.map((role) => <article key={role.id} data-record-id={role.id}><b>{role.name}{role.enabled ? "" : " · 已停用"}</b><p>{role.prompt}</p><div>{role.capabilities.map((capability) => <span key={capability}>{capability}</span>)}</div><div className="role-list__actions"><button type="button" disabled={busy} onClick={() => editRole(role)}>编辑</button><button type="button" disabled={busy || editingRoleId === role.id} onClick={() => void mutateItem(`/api/agent-roles/${encodeURIComponent(role.id)}`, "PUT", { enabled: !role.enabled })}>{role.enabled ? "停用" : "启用"}</button><button type="button" className="danger" disabled={busy} aria-label={`删除${role.name}`} onClick={() => requestDeletion({ kind: "role", id: role.id, name: role.name })}><Trash2 size={14} /></button></div></article>) : <p className="center-empty">{loaded ? "还没有角色。标准协作会临时使用主管、研究、创意、审校四角色。" : reading ? "正在读取个人角色库…" : "角色库尚未读取成功，请点击页面上方刷新。"}</p>}</div><div className="role-generator" inert={busy} aria-busy={busy}><h3><Sparkles size={15} />让 AI 生成角色卡</h3><textarea className="collab-border-flow" value={roleBrief} aria-label="角色生成说明" onChange={(event) => changeRoleBrief(event.target.value)} placeholder="例如：我需要一个擅长分析国风短片服装与材质一致性的角色。" /><button type="button" className="edge-glow--interactive" onClick={() => void generateRoleCard()} disabled={busy || !roleBrief.trim()}>AI 生成角色卡</button></div><form {...composition.handlers} className="role-form" onSubmit={saveRole} inert={busy} aria-busy={busy}><h3>{editingRoleId ? "编辑角色" : "新增角色"}</h3>{candidate && <div className="candidate-card"><strong>待确认角色卡</strong><label>名称<input className="collab-border-flow" data-unsaved-navigation-focus value={candidate.name} onChange={(event) => changeCandidate({ ...candidate, name: event.target.value })} /></label><label>角色提示词<textarea className="collab-border-flow" value={candidate.prompt} onChange={(event) => changeCandidate({ ...candidate, prompt: event.target.value })} /></label><label>能力标签（逗号分隔）<input className="collab-border-flow" value={candidate.capabilities.join(", ")} onChange={(event) => changeCandidate({ ...candidate, capabilities: event.target.value.split(/[,，]/).map((item) => item.trim()) })} /></label></div>} {!candidate && <><label>手动角色名称<input className="collab-border-flow" data-unsaved-navigation-focus value={roleForm.name} onChange={(event) => changeRoleForm({ ...roleForm, name: event.target.value })} /></label><label>角色提示词<textarea className="collab-border-flow" value={roleForm.prompt} onChange={(event) => changeRoleForm({ ...roleForm, prompt: event.target.value })} /></label><label>能力标签（逗号分隔）<input className="collab-border-flow" value={roleForm.capabilities.join(", ")} onChange={(event) => changeRoleForm({ ...roleForm, capabilities: event.target.value.split(/[,，]/).map(item => item.trim()) })} /></label></>}<label>角色默认模型<MaterialSelect aria-label="绑定模型" className="collab-border-flow" value={(candidate || roleForm).defaultProviderId || ""} onValueChange={selectedValue => candidate ? changeCandidate({ ...candidate, defaultProviderId: selectedValue || null }) : changeRoleForm({ ...roleForm, defaultProviderId: selectedValue || null })}><option value="">跟随当前激活模型</option>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name} · {provider.model}</option>)}</MaterialSelect></label><button type="submit" className="edge-glow--interactive" disabled={busy || !(candidate ? candidate.name && candidate.prompt : roleForm.name && roleForm.prompt)}><Plus size={16} />{editingRoleId ? "保存修改" : "确认保存角色"}</button>{(editingRoleId || candidate || roleDirty) && <button type="button" disabled={busy} onClick={() => requestRoleChange(() => loadRoleForm(emptyRole(), null))}>{editingRoleId ? "取消编辑" : "取消角色草稿"}</button>}</form></section>
     </div>}
-    {mainTab === "plugins" && <PluginsTabBody pluginCenterAdapter={pluginCenterAdapter} accessMode={accessMode} onAuthRequired={onAuthRequired} legacyPlugins={plugins} />}
+    {mainTab === "plugins" && <PluginsTabBody pluginCenterAdapter={pluginCenterAdapter} accessMode={accessMode} onAuthRequired={onAuthRequired} legacyPlugins={plugins} projectDraft={projectDraft} refreshRevision={projectListRevision} />}
+    {discardProviderAction && <ModalDialog className="rworkbench-exit-dialog liquid-material-host" label="放弃未保存的配置调整" onClose={() => setDiscardProviderAction(null)}>
+      <LiquidMaterialBackdrop />
+      <h3>有未保存的配置调整</h3>
+      <p>继续编辑保留当前输入，放弃后才切换或取消编辑。已保存的连接或角色仍保留。</p>
+      <div className="rworkbench-exit-dialog-actions">
+        <button type="button" className="rins-btn rins-btn-primary" autoFocus onClick={() => setDiscardProviderAction(null)}>继续编辑</button>
+        <button type="button" className="rins-btn" onClick={() => { const action = discardProviderAction; setDiscardProviderAction(null); action(); }}>放弃调整并继续</button>
+      </div>
+    </ModalDialog>}
     {deletion && <ModalDialog className="model-confirm-overlay" role="alertdialog" labelledBy={deletionTitleId} describedBy={deletionDescriptionId} busy={busy} onClose={() => setDeletion(null)}>
       <div className="model-confirm-panel liquid-material-host"><LiquidMaterialBackdrop />
         <h2 id={deletionTitleId}>{deletion.kind === "provider" ? "删除模型连接？" : "删除个人角色？"}</h2>
@@ -268,21 +381,23 @@ function MainTabs({ mainTab, setMainTab }: { mainTab: MainTab; setMainTab: (tab:
 
 // ---- 插件标签：PluginCenter + legacy 系统受信分组 ----
 
-function PluginsTabBody({ pluginCenterAdapter, accessMode, onAuthRequired, legacyPlugins }: { pluginCenterAdapter?: PluginCenterAdapter | null; accessMode: AccessMode; onAuthRequired: () => void; legacyPlugins: Plugin[] }) {
+function PluginsTabBody({ pluginCenterAdapter, accessMode, onAuthRequired, legacyPlugins, projectDraft, refreshRevision }: { pluginCenterAdapter?: PluginCenterAdapter | null; accessMode: AccessMode; onAuthRequired: () => void; legacyPlugins: Plugin[]; projectDraft: PluginProjectDraft; refreshRevision: number }) {
   const authenticated = accessMode === "authenticated";
   const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([]);
   const [projectError, setProjectError] = useState("");
+  const live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   useEffect(() => {
     if (!authenticated) return;
     let cancelled = false;
     void creativeApi<{ projects: Array<{ id: string; name: string }> }>("/api/creative-projects")
-      .then((data) => { if (!cancelled) setProjects(data.projects); })
+      .then((data) => { if (!cancelled) { setProjects(data.projects); setProjectError(""); } })
       .catch((error) => { if (!cancelled) setProjectError(error instanceof Error ? error.message : "读取项目失败"); });
     return () => { cancelled = true; };
-  }, [authenticated]);
+  }, [authenticated, refreshRevision]);
   const createProject = async (name: string) => {
     const { project } = await creativeApi<{ project: { id: string; name: string } }>("/api/creative-projects", { method: "POST", body: JSON.stringify({ name }) });
-    setProjects((current) => [...current, project]);
+    if (live.current) setProjects((current) => [...current, project]);
     return project;
   };
   return (
@@ -292,14 +407,14 @@ function PluginsTabBody({ pluginCenterAdapter, accessMode, onAuthRequired, legac
       <PluginSlot slot="modelCenter.actions" contributions={[]} projectId="project-a" />
       <section className="center-card center-card--plugins edge-glow edge-glow-subtle">
         <header>
-          <div><PlugZap size={18} /><h2>系统受信插件（legacy）</h2></div>
-          <small>仅管理员登记，全站展示，不等于账户安装包</small>
+          <div><PlugZap size={18} /><h2>系统插件登记</h2></div>
+          <small>管理员维护 · 全站可见</small>
         </header>
-        <div className="plugin-warning"><ShieldAlert size={17} />完全受信插件可访问服务器资源。只安装已审核包，升级前须记录版本与变更。</div>
-        {legacyPlugins.length ? <div className="plugin-list">{legacyPlugins.map((plugin) => <article key={plugin.id}><b>{plugin.name}</b><span>v{plugin.version}</span><p>{plugin.change_note || "未填写变更说明"}</p></article>)}</div> : <p className="center-empty">暂未登记系统受信插件。此处为 legacy 登记册，账户级插件安装请使用下方插件中心。</p>}
+        <div className="plugin-warning"><ShieldAlert size={17} />系统插件可访问服务器资源。请仅安装已审核的版本，升级前记录版本和变更。</div>
+        {legacyPlugins.length ? <div className="plugin-list">{legacyPlugins.map((plugin) => <article key={plugin.id}><b>{plugin.name}</b><span>v{plugin.version}</span><p>{plugin.change_note || "未填写变更说明"}</p></article>)}</div> : <p className="center-empty">暂无系统插件。个人插件可在「发现」中查看。</p>}
       </section>
       {pluginCenterAdapter ? (
-        <PluginCenter adapter={pluginCenterAdapter} projects={projects.map((project) => project.id)} projectLabels={Object.fromEntries(projects.map((project) => [project.id, project.name]))} onCreateProject={createProject} onAuthRequired={onAuthRequired} authenticated={authenticated} />
+        <PluginCenter adapter={pluginCenterAdapter} projects={projects.map((project) => project.id)} projectLabels={Object.fromEntries(projects.map((project) => [project.id, project.name]))} onCreateProject={createProject} onAuthRequired={onAuthRequired} authenticated={authenticated} projectDraft={projectDraft} />
       ) : (
         <p className="center-empty">插件中心初始化中…</p>
       )}

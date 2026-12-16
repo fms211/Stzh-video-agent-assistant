@@ -1,14 +1,16 @@
 import type { GlassSurfaceSettings } from "./glass-surface-settings";
 
 /** Continuous rounded-edge normals plus a feathered mask; never filters content. */
-export function glassDisplacementMap(width: number, height: number, radius: number, settings: GlassSurfaceSettings) {
+export function glassDisplacementMap(width: number, height: number, radius: number, settings: Pick<GlassSurfaceSettings, "borderWidth" | "brightness" | "opacity">) {
   const band = Math.min(12, Math.min(width, height) * settings.borderWidth * .5);
   const ratio = Math.min(1, 720 / width, 480 / height);
   const w = Math.max(1, Math.round(width * ratio)), h = Math.max(1, Math.round(height * ratio));
   const r = radius * ratio, b = band * ratio;
   const canvas = document.createElement("canvas"), mask = document.createElement("canvas");
   canvas.width = mask.width = w; canvas.height = mask.height = h;
-  const ctx = canvas.getContext("2d"), maskCtx = mask.getContext("2d");
+  // 两张图只用于导出像素。让浏览器优先用 CPU 画布，避免读回时阻塞星环和侧栏动画。
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const maskCtx = mask.getContext("2d", { willReadFrequently: true });
   if (!ctx || !maskCtx) throw new Error("Glass canvas unavailable");
   const pixels = ctx.createImageData(w, h), alpha = maskCtx.createImageData(w, h);
   const neutral = 255 * settings.brightness / 100;

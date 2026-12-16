@@ -5,6 +5,7 @@
 // 被引用版本的卸载打开项目清单并禁用确认。
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import HeadingContent from "../HeadingContent";
 import { Trash2, RefreshCw, Ban } from "lucide-react";
 import type { PluginCenterAdapter } from "@/app/lib/plugin-center/adapter";
 import type { PluginPackage, UninstallResult } from "@/app/lib/plugin-center/types";
@@ -61,7 +62,7 @@ export function PluginLibrary({ adapter }: Props) {
         {message && <p role="alert" className="pc-note">{message}</p>}
         <p className="pc-empty">
           账户插件库为空。
-          <span className="pc-empty-next">下一步：在「发现」页安装插件；同一插件可并存多个版本。</span>
+          <span className="pc-empty-next">前往「发现」查看可用插件。一个插件可以保留多个版本。</span>
         </p>
       </div>
     );
@@ -86,7 +87,7 @@ export function PluginLibrary({ adapter }: Props) {
       {groups.map(([pluginId, versions]) => (
         <section key={pluginId} className="pc-lib-group">
           <div className="pc-lib-group__head">
-            <h4>{versions[0].manifest.name}</h4>
+            <h4><HeadingContent>{versions[0].manifest.name}</HeadingContent></h4>
             <code className="pc-lib-version__hash">{pluginId}</code>
           </div>
           <div className="pc-lib-versions">

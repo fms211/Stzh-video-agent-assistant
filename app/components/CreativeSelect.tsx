@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { UNSAFE_PortalProvider } from "react-aria/PortalProvider";
 import { LiquidGlassSurface } from "./LiquidGlassSurface";
 
@@ -40,11 +40,21 @@ type Props = {
   id?: string;
   className?: string;
   describedBy?: string;
+  kind?: "style" | "camera" | "ratio" | "time";
 };
 
+function glyphStyle(kind: Props["kind"], value: string) {
+  if (kind === "time") return { "--seconds": Math.min(100,Number(value)*100/15)+"%" } as CSSProperties;
+  if (kind !== "ratio" || !/^\d+:\d+$/.test(value)) return;
+  const [w,h]=value.split(":").map(Number);
+  const scale=22/Math.max(w,h);
+  return { "--frame-w":w*scale+"px", "--frame-h":h*scale+"px" } as CSSProperties;
+}
+
 /** 统一选择菜单；react-aria-components 提供键盘、校验、Escape 与焦点返回。 */
-export function CreativeSelect({ "aria-label": ariaLabel, value, placeholder, groups, onChange, disabled, required, name, id, className, describedBy }: Props) {
+export function CreativeSelect({ "aria-label": ariaLabel, value, placeholder, groups, onChange, disabled, required, name, id, className, describedBy, kind }: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const [portal, setPortal] = useState<HTMLElement | undefined>(undefined);
   const [open, setOpen] = useState(false);
   const [fieldsetDisabled, setFieldsetDisabled] = useState(false);
@@ -66,6 +76,47 @@ export function CreativeSelect({ "aria-label": ariaLabel, value, placeholder, gr
     return () => observer.disconnect();
   }, []);
   useEffect(() => { if (disabled || fieldsetDisabled) setOpen(false); }, [disabled, fieldsetDisabled]);
+  useEffect(() => {
+    const menu=list.current;
+    const trigger=host.current?.querySelector?.<HTMLElement>(".creative-select__trigger");
+    if(!open || !menu || !trigger)return;
+    const panel=menu.closest<HTMLElement>(".creative-select__popover");
+    let last: HTMLElement | null=null;
+    let scheduled = 0;
+    const draw=()=>{
+      scheduled=0;
+      trigger.dataset.popupDirection=panel?.dataset.placement || "bottom";
+      const row = menu.querySelector<HTMLElement>("[data-focus-visible][role=option]") ??
+        menu.querySelector<HTMLElement>("[data-hovered][role=option]:not([data-disabled])") ??
+        menu.querySelector<HTMLElement>("[data-focused][role=option]");
+      menu.toggleAttribute("data-track-row",!!row);
+      if(!row){last=null;return}
+      const rect=row.getBoundingClientRect();
+      const parent=menu.getBoundingClientRect();
+      const adjacent=last && last!==row && Math.abs(last.getBoundingClientRect().top-rect.top)<=Math.max(rect.height,last.offsetHeight)+12;
+      if(last!==row) menu.toggleAttribute("data-slide-row",!!adjacent);
+      last=row;
+      menu.style.setProperty("--row-top",rect.top-parent.top+menu.scrollTop-menu.clientTop+"px");
+      menu.style.setProperty("--row-left",rect.left-parent.left+"px");
+      menu.style.setProperty("--row-height",rect.height+"px");
+      menu.style.setProperty("--row-width",rect.width+"px");
+    };
+    const queue=()=>{if(!scheduled)scheduled=requestAnimationFrame(draw)};
+    const observer=new MutationObserver(queue);
+    observer.observe(menu,{subtree:true,childList:true,attributes:true,attributeFilter:["data-focused","data-hovered","data-focus-visible"]});
+    if(panel)observer.observe(panel,{attributes:true,attributeFilter:["data-placement"]});
+    const resize=new ResizeObserver(queue);
+    resize.observe(menu);
+    menu.addEventListener("scroll",queue,{passive:true});
+    draw();
+    return ()=>{
+      observer.disconnect();
+      resize.disconnect();
+      cancelAnimationFrame(scheduled);
+      menu.removeEventListener("scroll",queue);
+      delete trigger.dataset.popupDirection;
+    };
+  }, [open]);
   return (
     <UNSAFE_PortalProvider getContainer={portal ? () => portal : undefined}>
     <Select
@@ -88,15 +139,16 @@ export function CreativeSelect({ "aria-label": ariaLabel, value, placeholder, gr
         <SelectValue className="creative-select__value" />
         <span aria-hidden="true" className="creative-select__chevron">⌄</span>
       </Button>
-      <Popover className="creative-select__popover" offset={8}>
+      <Popover className="creative-select__popover" offset={8} data-studio-kind={kind}
+        data-brief={groups.length === 1 && groups[0].label === ariaLabel ? "" : undefined}>
         <LiquidGlassSurface variant="popover" className="liquid-popover-surface" aria-hidden="true">{null}</LiquidGlassSurface>
-        <ListBox aria-label={ariaLabel} className="creative-select__listbox">
+        <ListBox ref={list} aria-label={ariaLabel} className="creative-select__listbox">
           {groups.map((group) => (
             <ListBoxSection key={group.label} className="creative-select__group">
               <Header className="creative-select__group-label">{group.label}</Header>
               {group.options.map((option) => (
-                <ListBoxItem key={option.value} id={option.value} isDisabled={option.disabled} textValue={option.label} className="creative-select__option">
-                  <span>{option.label}</span>
+                <ListBoxItem key={option.value} id={option.value} isDisabled={option.disabled} textValue={option.label} className="creative-select__option" style={glyphStyle(kind,option.value)}>
+                  <span>{kind === "ratio" && option.value === "adaptive" ? "自适应" : option.label}</span>
                   {option.description ? <small>{option.description}</small> : null}
                 </ListBoxItem>
               ))}

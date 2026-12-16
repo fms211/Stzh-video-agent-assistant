@@ -13,10 +13,11 @@ import { X } from "lucide-react";
 import type { CreativeContext, CreativeWorkspaceMode } from "@/app/lib/appearance-types";
 import { LiquidGlassSurface } from "./LiquidGlassSurface";
 import { CREATIVE_MOTION, createDirectionalVariants, motionDirection, type MotionDirection } from "@/app/lib/creative-motion";
+import { useSelectionIndicator } from "@/app/visuals/InteractionFeedback";
 import { useCreativeMotion } from "@/app/hooks/useCreativeMotion";
 import type { AssistantInspectorState, WorkflowInspectorState, CollaborationInspectorState } from "@/app/lib/studio-inspector-state";
 
-type InspectorStatus = { label: string; active: boolean };
+type InspectorStatus = { label: string; active: boolean; phase?: string; progress?: number };
 
 type Props = {
   mode: CreativeWorkspaceMode;
@@ -38,6 +39,7 @@ export function CreativeContextInspector({ mode, context, cozeTaskStatus, assist
   const [sectionDirection, setSectionDirection] = useState<MotionDirection>(0);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const { reducedMotion } = useCreativeMotion();
+  const tabTrack = useSelectionIndicator(activeSection);
   const sectionVariants = useMemo(
     () => createDirectionalVariants({ offset: 8, reducedMotion, exitDuration: 0.14 }),
     [reducedMotion],
@@ -72,7 +74,7 @@ export function CreativeContextInspector({ mode, context, cozeTaskStatus, assist
     <div className={className ? `cws-inspector-wrap ${className}` : "cws-inspector-wrap"} role="complementary" aria-label="上下文检查器">
       <LiquidGlassSurface variant="panel" className="cws-inspector">
         <div className="cws-inspector__head">
-        <span className="cws-inspector__title">上下文检查器</span>
+        <span className="cws-inspector__title">创作上下文</span>
         {onClose && (
           <button type="button" className="cws-inspector__close" aria-label="关闭检查器" onClick={onClose}>
             <X size={14} />
@@ -80,7 +82,7 @@ export function CreativeContextInspector({ mode, context, cozeTaskStatus, assist
         )}
       </div>
 
-      <div className="cws-inspector__tabs" role="tablist" aria-label="检查器内容">
+      <div ref={tabTrack} className="cws-inspector__tabs" role="tablist" aria-label="检查器内容">
         {SECTION_ORDER.map((section, index) => (
           <motion.button
             ref={(node) => { tabRefs.current[index] = node; }}
@@ -107,7 +109,7 @@ export function CreativeContextInspector({ mode, context, cozeTaskStatus, assist
       </div>
 
       <div className="cws-inspector__body" style={{ display: "grid" }}>
-        {effectiveSection !== mode && <p className="cws-inspector__note">显示该模式最近的页面状态；切回对应创作模式可更新。</p>}
+        {effectiveSection !== mode && <p className="cws-inspector__note">这里显示上次的状态，切换到对应模式后更新。</p>}
         <AnimatePresence initial={false} mode="sync" custom={sectionDirection}>
           <motion.div key={effectiveSection} custom={sectionDirection} variants={sectionVariants} initial="enter" animate="active" exit="exit" style={{ gridArea: "1 / 1" }}>
         {/* Coze：任务状态 / 参数 / 附件 / 作品 / 建议 */}
@@ -115,13 +117,21 @@ export function CreativeContextInspector({ mode, context, cozeTaskStatus, assist
           <>
             <section aria-label="Coze 任务">
               {cozeTaskStatus ? (
-                <div className={`cws-inspector__status${cozeTaskStatus.active ? " is-active" : ""}`} aria-live="polite">
-                  {cozeTaskStatus.label}
+                <div className="inspector-signal" data-phase={cozeTaskStatus.phase}>
+                  <div className={`cws-inspector__status${cozeTaskStatus.active ? " is-active" : ""}`} aria-live="polite">
+                    <span>{cozeTaskStatus.label}</span>
+                    {cozeTaskStatus.progress!==undefined && ["running","paused","completed"].includes(cozeTaskStatus.phase || "") &&
+                      <b>{cozeTaskStatus.progress}%</b>}
+                  </div>
+                  {cozeTaskStatus.progress!==undefined && ["running","paused"].includes(cozeTaskStatus.phase || "") &&
+                    <div className="inspector-track" role="progressbar" aria-label="当前任务进度" aria-valuenow={cozeTaskStatus.progress}>
+                      <i style={{width:cozeTaskStatus.progress+"%"}}/>
+                    </div>}
                 </div>
               ) : (
                 <div className="cws-inspector__empty">
-                  <p>尚无运行中的生成任务。</p>
-                  <p className="cws-inspector__next">下一步：在底部输入主题描述开始生成，或从左侧风格库挑选风格。</p>
+                  <p>等待开始创作</p>
+                  <p className="cws-inspector__next">在下方输入主题，顶部的风格和运镜会随任务一起提交。</p>
                 </div>
               )}
             </section>
@@ -145,8 +155,8 @@ export function CreativeContextInspector({ mode, context, cozeTaskStatus, assist
                 <div className="cws-inspector__status is-active" aria-live="polite">模型请求进行中…</div>
               ) : (
                 <div className="cws-inspector__empty">
-                  <p>单助手空闲。</p>
-                  <p className="cws-inspector__next">下一步：切换到「单助手」模式输入创作问题；参数摘要会随顶部参数条同步。</p>
+                  <p>助手已就绪</p>
+                  <p className="cws-inspector__next">选好模型后，输入想法，或从上方插入参数。</p>
                 </div>
               )}
               <dl className="cws-inspector__kv">
@@ -174,8 +184,8 @@ export function CreativeContextInspector({ mode, context, cozeTaskStatus, assist
               </>
             ) : (
               <div className="cws-inspector__empty">
-                <p>未启动工作流。</p>
-                <p className="cws-inspector__next">下一步：选择「风格研究与应用」等工作流并填写参数后运行。</p>
+                <p>尚未选择工作流</p>
+                <p className="cws-inspector__next">选择工作流，填写创作要求，再运行下一步。</p>
               </div>
             )}
           </section>
@@ -198,8 +208,8 @@ export function CreativeContextInspector({ mode, context, cozeTaskStatus, assist
               </>
             ) : (
               <div className="cws-inspector__empty">
-                <p>暂无协作 Run。</p>
-                <p className="cws-inspector__next">下一步：切换到「协作编排」模式，选择项目、角色编队后发起协作。</p>
+                <p>尚未开始协作</p>
+                <p className="cws-inspector__next">选择项目，安排角色分工后开始讨论。</p>
               </div>
             )}
           </section>

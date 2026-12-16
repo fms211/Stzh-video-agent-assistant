@@ -13,6 +13,30 @@
   background: var(--space-deep, #050a14);
 }
 
+.rworkbench-exit-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.5rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  color: var(--foreground);
+  background: var(--space-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--shape-panel);
+  animation: rworkbench-dialog-enter 220ms ease-out both;
+}
+@keyframes rworkbench-dialog-enter { from { opacity: 0; transform: translateY(.5rem); } to { opacity: 1; transform: translateY(0); } }
+:root[data-reduced-motion="true"] .rworkbench-exit-dialog { animation: none; }
+.rworkbench-exit-dialog::backdrop { background: #050816a8; }
+.rworkbench-exit-dialog h3 { margin: 0 0 .5rem; font-family: var(--font-heading); font-size: var(--text-dialog-size); line-height: var(--text-dialog-line); font-weight: var(--heading-font-weight); }
+.rworkbench-exit-dialog p { margin: 0 0 1rem; font-size: var(--text-body-size); line-height: var(--text-body-line); }
+.rworkbench-exit-dialog-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.rworkbench-exit-dialog-actions button { min-width: 44px; min-height: 44px; }
+
 /* ---- Header ---- */
 
 .rworkbench-header {
@@ -719,7 +743,8 @@
   color: var(--glow-aurora, #9880d0);
   white-space: nowrap; line-height: var(--text-caption-line); }
 
-.rtab-source-trust-project_knowledge {
+.rtab-source-trust-project_knowledge,
+.rtab-source-trust-shared_knowledge {
   border-color: var(--glow-cool, #6088d8);
   color: var(--glow-cool, #6088d8);
 }

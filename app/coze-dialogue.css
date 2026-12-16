@@ -8,7 +8,7 @@ body .product-shell .cws-workspace[data-creative-mode="coze"] .cws-conversation:
   min-height: calc(var(--text-heading-line) + var(--text-label-line) + var(--text-body-line) * 3 + 64px);
   flex-shrink: 0;
 }
-body .product-shell .cws-workspace[data-creative-mode="coze"] .cws-conversation:has(.coze-context-panel:not([hidden])) {
+body .product-shell .cws-workspace[data-creative-mode="coze"] .cws-conversation:has(.coze-context-header > .coze-context-panel:not([hidden])) {
   min-height: calc(var(--text-heading-line) + var(--text-label-line) + var(--text-body-line) * 3 + 92px + min(280px, 35svh));
 }
 body .product-shell .coze-dialogue-surface { --coze-shadow-tint: color-mix(in srgb, var(--coze-background, #3b4049) 88%, var(--glow-cool) 12%); }

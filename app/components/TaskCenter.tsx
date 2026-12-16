@@ -1,4 +1,5 @@
 "use client";
+import HeadingContent from "./HeadingContent";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -43,7 +44,7 @@ type TaskStatus = LinkedTask["status"];
 type ConnectionState = "signed-out" | "connecting" | "live" | "fallback";
 
 const STATUS_LABEL: Record<TaskStatus, string> = {
-  queued: "等待服务器调度",
+  queued: "等待调度",
   running: "正在执行",
   paused: "已暂停",
   completed: "已完成",
@@ -53,7 +54,7 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
 
 const FILTERS: { key: TaskFilter; label: string }[] = [
   { key: "all", label: "全部" },
-  { key: "active", label: "活跃" },
+  { key: "active", label: "进行中" },
   { key: "queued", label: "待调度" },
   { key: "completed", label: "已完成" },
   { key: "failed", label: "异常" },
@@ -65,7 +66,11 @@ function isActiveTask(task: LinkedTask) {
 }
 
 function displayStage(task: LinkedTask) {
-  return task.status === "completed" ? "执行流程已结束" : task.stage || String(task.input?.prompt || "等待补充执行信息");
+  if (task.status !== "completed") return task.stage || String(task.input?.prompt || "等待补充执行信息");
+  if (task.output?.videoUrl) return "已生成视频";
+  if (Array.isArray(task.output?.imageUrls) && task.output.imageUrls.length) return "已生成图片";
+  if (task.output?.text) return "已收到文字回复";
+  return "执行流程已结束";
 }
 
 function linkedConversationId(task: LinkedTask) {
@@ -243,9 +248,9 @@ function TaskCenterView({ accessMode = "authenticated", onAuthRequired, focusTas
       <PluginSlot slot="taskCenter.detailActions" contributions={[]} projectId="project-a" />
       <header className="task-center__header">
         <div className="task-center__title-block">
-          <div className="task-center__eyebrow"><Radio size={13} strokeWidth={1.7} /> 任务联动</div>
+          <div className="task-center__eyebrow"><Radio size={13} strokeWidth={1.7} /> 任务管理</div>
           <h2 className="page-title"><span className="page-title__shiny">任务中心</span></h2>
-          <p>服务器负责可靠执行，桌面与手机都可实时观察、暂停、取消或重新排队。</p>
+          <p>选择任务查看进度、创作指令和可用操作。</p>
         </div>
         <div className="task-center__header-actions">
           <span className={`task-center__live is-${connection}`}>
@@ -256,15 +261,15 @@ function TaskCenterView({ accessMode = "authenticated", onAuthRequired, focusTas
         </div>
       </header>
 
-      <div className="task-center__telemetry" aria-label="当前已加载任务状态概览">
-        <div><span>活跃</span><strong>{counts.active}</strong></div>
+      <div className="task-center__telemetry" data-filtering={filter === "all" ? undefined : ""} aria-label="当前已加载任务状态概览">
+        <div><span>进行中</span><strong>{counts.active}</strong></div>
         <i />
         <div><span>待调度</span><strong>{counts.queued}</strong></div>
         <i />
         <div><span>手机发起</span><strong>{counts.mobile}</strong></div>
         <i />
         <div><span>已完成</span><strong>{counts.completed}</strong></div>
-        <span className="task-center__sync"><Link2 size={13} strokeWidth={1.7} /> 当前已加载 · 15 秒自动校准</span>
+        <span className="task-center__sync"><Link2 size={13} strokeWidth={1.7} /> {filter !== "all" && `${FILTERS.find(item => item.key === filter)?.label} · 已加载 ${tasks.length} 条 · `}每 15 秒刷新</span>
       </div>
 
       {!authenticated ? (
@@ -297,7 +302,7 @@ function TaskCenterView({ accessMode = "authenticated", onAuthRequired, focusTas
               ))}
             </div>
             <button type="button" aria-disabled={listBusy} className="task-center__refresh" onClick={() => { if (!listBusy) void list.refresh(); }}>
-              <RotateCcw size={13} strokeWidth={1.7} /> 校准状态
+              <RotateCcw size={13} strokeWidth={1.7} /> 刷新任务
             </button>
           </div>
 
@@ -343,7 +348,7 @@ function TaskCenterView({ accessMode = "authenticated", onAuthRequired, focusTas
                       <span>{task.origin === "mobile" ? "手机远程" : task.origin === "migration" ? "历史迁移" : task.origin === "server" ? "服务端" : "桌面"}</span>
                       <span>{formatTime(task.updatedAt)}</span>
                     </span>
-                    <strong>{task.title}</strong>
+                    <strong><HeadingContent>{task.title}</HeadingContent></strong>
                     <span className="task-card__stage">{displayStage(task)}</span>
                     <span className="task-card__progress" aria-label={`进度 ${task.progress}%`}>
                       <i style={{ width: `${Math.min(100, Math.max(0, task.progress))}%` }} />
@@ -374,7 +379,7 @@ function TaskCenterView({ accessMode = "authenticated", onAuthRequired, focusTas
                     </span>
                     <span>{selectedTask.id.slice(-8).toUpperCase()}</span>
                   </div>
-                  <h3>{selectedTask.title}</h3>
+                  <h3><HeadingContent>{selectedTask.title}</HeadingContent></h3>
                   <p className="task-detail__stage">{displayStage(selectedTask)}</p>
 
                   <div className="task-detail__progress">
@@ -385,7 +390,7 @@ function TaskCenterView({ accessMode = "authenticated", onAuthRequired, focusTas
                   <dl>
                     <div><dt>来源</dt><dd>{selectedTask.origin === "mobile" ? <><Smartphone size={13} /> 手机远程</> : selectedTask.origin === "migration" ? "历史迁移" : selectedTask.origin === "server" ? "服务端任务" : "桌面创作中心"}</dd></div>
                     <div><dt>更新时间</dt><dd>{formatTime(selectedTask.updatedAt)}</dd></div>
-                    <div><dt>任务类型</dt><dd>{selectedTask.kind}</dd></div>
+                    <div><dt>任务类型</dt><dd>{selectedTask.kind === "video.generate" ? "视频创作" : selectedTask.kind}</dd></div>
                   </dl>
 
                   <div className="task-detail__prompt">

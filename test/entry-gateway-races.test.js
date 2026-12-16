@@ -49,6 +49,7 @@ function harness(options = {}) {
       },
     }) },
   };
+  modules['@/app/hooks/useCompositionGuard'] = require('./helpers/composition-hook.cjs')(modules.react);
   const source = fs.readFileSync(path.resolve(__dirname, '../app/components/EntryGateway.tsx'), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const exports = {};

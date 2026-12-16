@@ -378,6 +378,14 @@ export const WORKFLOW_DEFS: WorkflowDef[] = [
 
 // ── 工具函数 ──
 
+export function getWorkflowSearchQuery(workflowId: string, step: Pick<WorkflowStepDef, "id" | "name">, input: WorkflowInput): string {
+  const comparisonStyle = workflowId === "ab-compare"
+    ? step.id === "analyze-a" ? input.style_a : step.id === "analyze-b" ? input.style_b : [input.style_a, input.style_b].filter(Boolean).join(" ")
+    : "";
+  const baseQuery = comparisonStyle || input.topic || input.style_name || input.product || input.style_a || input.raw_prompt || Object.values(input).find(value => value?.trim()) || "";
+  return baseQuery ? `${baseQuery} ${step.name}` : "";
+}
+
 export function getWorkflowById(id: string): WorkflowDef | undefined {
   return WORKFLOW_DEFS.find((w) => w.id === id);
 }

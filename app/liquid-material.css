@@ -79,7 +79,7 @@ body .creative-select__option[data-selected] {
 }
 body .creative-select__option[data-disabled] { box-shadow: none; opacity: .45; }
 body .creative-select__popover[data-entering] { animation: liquid-menu-in 180ms var(--ease-out-expo, ease-out); }
-body .creative-select__popover[data-exiting] { animation: liquid-menu-out 100ms ease-in; }
+body .creative-select__popover[data-exiting] { animation: liquid-menu-out 180ms ease-in; }
 @keyframes liquid-menu-in { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
 @keyframes liquid-menu-out { to { opacity: 0; translate: 0 2px; } }
 body .studio-select { min-width: 0; max-width: 100%; }
@@ -246,3 +246,22 @@ body .cws-studio__row label.cws-check .squish-control { flex-shrink: 0; }
 
 /* Sticky save feedback must not reveal scrolling text underneath. */
 body .cws-studio :is(.cws-studio__apply-row, .cws-studio__message) { background: var(--space-panel); }
+/* Filled model actions own their foreground; muted status text was unreadable. */
+body .product-shell .provider-list__actions button .status-signal { color:inherit; }
+
+/* Ordinary controls share durations; the four-mode motion springs stay separate. */
+:root { --ui-hover-duration:140ms;--ui-press-duration:90ms;--ui-menu-duration:180ms;--ui-dialog-duration:220ms; }
+body :is(.cws-workspace,.model-center,.task-center,.stats-dashboard,.gallery-panel,.liquid-material-host,.gallery-preview,.research-history-dialog)
+ :is(button,.creative-select__trigger) { min-height:44px;min-width:44px;transition-duration:var(--ui-hover-duration); }
+body .creative-select__option { min-height:44px; }
+body :is(.typography-settings button,.cws-btn,.pc-btn,.gallery-filter-btn,.creative-select__trigger):is(:active,[data-pressed]):not(:disabled) { transition-duration:var(--ui-press-duration); }
+body .creative-select__popover[data-entering],body .creative-select__popover[data-exiting] { animation-duration:var(--ui-menu-duration); }
+body dialog[open]:is(.cws-studio,.studio-memory-dialog,.research-history-dialog,.gallery-preview,.pc-dialog) { animation:ui-dialog-in var(--ui-dialog-duration) ease-out; }
+@keyframes ui-dialog-in { from { opacity:0;translate:0 4px; } to { opacity:1;translate:0 0; } }
+@media(hover:none) {
+  body :is(.cws-btn,.cws-chip,.sidebar-new-chat-btn,.coze-context-trigger,.coze-context-export,.pc-btn,.gallery-filter-btn,.research-history-icon-button):hover:not(:disabled) { translate:none;box-shadow:var(--liquid-key-shadow); }
+}
+:root[data-reduced-motion="true"] body :is(dialog[open],.creative-select__popover,.creative-select__option,.typography-settings button) { animation:none;transition:none;translate:none; }
+@media(prefers-reduced-motion:reduce) {
+  body :is(dialog[open],.creative-select__popover,.creative-select__option,.typography-settings button) { animation:none;transition:none;translate:none; }
+}

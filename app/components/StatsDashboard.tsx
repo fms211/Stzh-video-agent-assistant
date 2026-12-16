@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { getGenerationStats } from "@/app/lib/tracker";
 import { useAuth } from "./AuthProvider";
 import { getToken, type LinkedTask } from "@/app/lib/auth";
@@ -17,6 +17,43 @@ const PERIODS: { key: Period; label: string }[] = [
   { key: "week", label: "每周" },
   { key: "month", label: "每月" },
 ];
+
+function FrequencyChart({ labels, dates, values, title }: {
+  labels: string[]; dates: string[]; values: Record<string, number>; title: string;
+}) {
+  const [active, setActive] = useState<number | null>(null);
+  const [cursor, setCursor] = useState(0);
+  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+  const peak = Math.max(1, ...dates.map(date=>values[date] || 0));
+  const top = Math.ceil(peak/4)*4;
+  return <div className="frequency-plot" role="group" aria-label={title}>
+    <div className="frequency-plot__grid" aria-hidden="true">
+      {[4,3,2,1,0].map(n=><span key={n}>{top*n/4}</span>)}
+    </div>
+    <div className="frequency-plot__bars">{dates.map((date,i)=>{
+      const count=values[date] || 0;
+      return <button type="button" key={date} ref={node=>{buttons.current[i]=node;}}
+        tabIndex={i===Math.min(cursor,dates.length-1)?0:-1}
+        className={count===peak?"peak":count?"":"zero"}
+        style={{"--size":count*100/top+"%","--stagger":"0ms"} as CSSProperties}
+        aria-label={date+"，成功任务 "+count+" 个"}
+        onPointerEnter={()=>setActive(i)} onPointerLeave={event=>{if(!event.currentTarget.matches(":focus-visible"))setActive(null);}}
+        onFocus={()=>{setCursor(i);setActive(i);}} onBlur={()=>setActive(null)} onClick={()=>setActive(i)}
+        onKeyDown={event=>{
+          if(event.key==="Escape"){setActive(null);return;}
+          const next:Record<string,number>={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:dates.length-1};
+          if(next[event.key]===undefined)return;
+          event.preventDefault();
+          buttons.current[next[event.key]]?.focus();
+        }}>
+        <b>{count}</b><span>{labels[i] || date}</span>
+      </button>;
+    })}</div>
+    <output className="frequency-plot__point" hidden={active===null}>
+      {active!==null && dates[active] ? dates[active]+" · "+(values[dates[active]] || 0)+" 个成功任务":""}
+    </output>
+  </div>;
+}
 
 function readStatsScope() {
   if (typeof window === "undefined") return null;
@@ -63,7 +100,13 @@ function StatsDashboardView({ authenticated, owner }: { authenticated: boolean; 
       return summarizeGenerations(records);
     });
     read.then(value => { if (value && current()) setStats(value); })
-      .catch(cause => { if (current()) setError(cause instanceof Error ? cause.message : "统计读取失败，请重试"); })
+      .catch(cause => {
+        if (!current()) return;
+        const message = cause instanceof Error ? cause.message.trim() : "";
+        setError(/^(Failed to fetch|NetworkError when attempting to fetch resource\.?|Load failed|Network request failed)$/i.test(message)
+          ? "统计读取失败，请检查网络后重试"
+          : message || "统计读取失败，请重试");
+      })
       .finally(() => { if (current()) setPending(false); });
     return () => { active = false; };
   }, [authenticated, owner, revision]);
@@ -106,7 +149,7 @@ function StatsDashboardView({ authenticated, owner }: { authenticated: boolean; 
   useEffect(() => {
     if (page !== 0 || !stats || readStatsScope()?.owner !== owner) return;
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || getComputedStyle(canvas).display==="none") return;
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
     const draw = (contentWidth = canvas.getBoundingClientRect().width) => {
@@ -218,6 +261,10 @@ function StatsDashboardView({ authenticated, owner }: { authenticated: boolean; 
   if (!liveScope) return <p role="alert">统计账户存储暂不可用，请恢复浏览器存储后重新打开。</p>;
   if (liveScope.owner !== owner) return <p role="status">正在切换统计账户…</p>;
 
+  const chart = stats && (period==="day"
+    ? {dates:stats.dayKeys, labels:stats.dayLabels, values:stats.daily}
+    : period==="week" ? {dates:stats.weekKeys, labels:stats.weekLabels, values:stats.weekly}
+    : {dates:stats.monthKeys, labels:stats.monthLabels, values:stats.monthly});
   const genTotal = stats?.total ?? "—";
   const videoTotal = stats?.videoCount ?? "—";
   const imageTotal = stats?.imageCount ?? "—";
@@ -231,27 +278,27 @@ function StatsDashboardView({ authenticated, owner }: { authenticated: boolean; 
         <div>
           <h2 className="stats-title page-title"><span className="page-title__shiny">工作统计</span></h2>
           <p className="stats-sub">
-            {authenticated ? "账户内成功媒体任务 · 按本机时区统计" : "本机最近 500 条生成记录"}
+            {authenticated ? "按本机时间统计已完成的图片和视频任务。" : "本机最近 500 条生成记录"}
           </p>
         </div>
-        <div className="stats-total-group">
+        <div className="stats-total-group" aria-live="polite" aria-atomic="true">
           <div className="stats-total pixel-corners">
             <span className="stats-total-num" style={{ fontFeatureSettings: '"tnum"', fontVariantNumeric: 'tabular-nums' }}>{genTotal}</span>
             <span className="stats-total-label">成功任务</span>
           </div>
           <div className="stats-total stats-total-sub pixel-corners">
             <span className="stats-total-num-sm" style={{ color: "var(--glow-warm)", fontFeatureSettings: '"tnum"', fontVariantNumeric: 'tabular-nums' }}>{videoTotal}</span>
-            <span className="stats-total-label">含视频</span>
+            <span className="stats-total-label">视频任务</span>
           </div>
           <div className="stats-total stats-total-sub pixel-corners">
             <span className="stats-total-num-sm" style={{ color: "var(--glow-cool)", fontFeatureSettings: '"tnum"', fontVariantNumeric: 'tabular-nums' }}>{imageTotal}</span>
-            <span className="stats-total-label">仅图片</span>
+            <span className="stats-total-label">图片任务</span>
           </div>
         </div>
       </div>
 
       <div className="stats-toolbar">
-        <p className="stats-sub">每个任务计一次；含视频与图片的任务归入视频。文本任务不计入。</p>
+        <p className="stats-sub">同一任务只计一次，同时生成图片和视频时计入视频。</p>
         <button type="button" className="stats-tab" disabled={pending} onClick={() => setRevision(value => value + 1)}>{pending ? "正在读取…" : "刷新统计"}</button>
       </div>
       {error && <p role="alert">{error}{stats ? "（保留上次读取的统计）" : ""}</p>}
@@ -283,6 +330,7 @@ function StatsDashboardView({ authenticated, owner }: { authenticated: boolean; 
 
               {/* 生成频率图表 */}
               <div className="stats-chart-wrap edge-glow edge-glow-subtle">
+                {chart && <FrequencyChart key={period} {...chart} title={PERIODS.find(p=>p.key===period)!.label+"成功媒体任务趋势"} />}
                 <canvas ref={canvasRef} role="img" aria-label={`${PERIODS.find(item => item.key === period)?.label}成功媒体任务趋势`} />
                 <table className="sr-only"><caption>成功媒体任务趋势明细</caption><thead><tr><th>日期</th><th>成功任务数</th></tr></thead><tbody>{(period === "day" ? stats.dayKeys : period === "week" ? stats.weekKeys : stats.monthKeys).map(key => <tr key={key}><th>{key}</th><td>{(period === "day" ? stats.daily : period === "week" ? stats.weekly : stats.monthly)[key] || 0}</td></tr>)}</tbody></table>
               </div>
@@ -299,7 +347,7 @@ function StatsDashboardView({ authenticated, owner }: { authenticated: boolean; 
                   <span className="stats-insight-val">
                     {stats.total > 0 ? (stats.total / Math.max(1, Object.keys(stats.daily).length)).toFixed(1) : "0"}
                   </span>
-                  <span className="stats-insight-label">活跃日均成功任务</span>
+                  <span className="stats-insight-label">创作日均任务</span>
                 </div>
                 <div className="stats-insight">
                   <span className="stats-insight-val">
@@ -307,7 +355,7 @@ function StatsDashboardView({ authenticated, owner }: { authenticated: boolean; 
                       ? Math.max(...Object.values(stats.weekly))
                       : "0"}
                   </span>
-                  <span className="stats-insight-label">周最高</span>
+                  <span className="stats-insight-label">单周最高</span>
                 </div>
               </div>
             </>

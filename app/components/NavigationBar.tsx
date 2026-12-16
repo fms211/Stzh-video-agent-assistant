@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback, type ReactNode } from "react";
+import { useSelectionIndicator } from "@/app/visuals/InteractionFeedback";
 import { motion } from "motion/react";
 import { LogIn, UserRound } from "lucide-react";
 import type { AccessMode } from "@/app/lib/entry-flow";
@@ -8,6 +9,7 @@ import { getToken, resolveApiBase } from "@/app/lib/auth";
 import { captureNotificationClient, createNotificationFeed, notificationTaskId } from "@/app/lib/notification-client";
 import { connectAccountEvents } from "@/app/lib/account-realtime";
 import { useAuth } from "./AuthProvider";
+import { LiquidGlassSurface } from "./LiquidGlassSurface";
 import { fetchWeather, getWeatherIcon, getWeatherMood, getWeatherGlowColor, type WeatherData } from "@/app/lib/weather";
 import {
   Film,
@@ -67,48 +69,6 @@ type Props = {
   reducedMotion?: boolean;
 };
 
-// 弹簧物理参数
-const SPRING = {
-  stiffness: 100,
-  damping: 12,
-  mass: 1,
-  precision: 0.001,
-};
-
-// 弹簧插值器
-class SpringValue {
-  current: number;
-  target: number;
-  velocity: number;
-
-  constructor(initial: number) {
-    this.current = initial;
-    this.target = initial;
-    this.velocity = 0;
-  }
-
-  setTarget(target: number) {
-    this.target = target;
-  }
-
-  update(dt: number): boolean {
-    const displacement = this.current - this.target;
-    const springForce = -SPRING.stiffness * displacement;
-    const dampingForce = -SPRING.damping * this.velocity;
-    const acceleration = (springForce + dampingForce) / SPRING.mass;
-
-    this.velocity += acceleration * dt;
-    this.current += this.velocity * dt;
-
-    if (Math.abs(displacement) < SPRING.precision && Math.abs(this.velocity) < SPRING.precision) {
-      this.current = this.target;
-      this.velocity = 0;
-      return false;
-    }
-    return true;
-  }
-}
-
 const WINDOW_SIZE = PAGE_TABS.length; // 五个页面始终可达，无需滚轮发现隐藏入口。
 
 export default function NavigationBar({
@@ -122,11 +82,10 @@ export default function NavigationBar({
   reducedMotion = false,
 }: Props) {
   const { user, verification, notice } = useAuth();
-  const [hovered, setHovered] = useState<Page | null>(null);
   const [scrollPulse, setScrollPulse] = useState<Page | null>(null);
   const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navRef = useRef<HTMLElement>(null);
-  const rafRef = useRef<number>(0);
+  const tabTrack = useSelectionIndicator(page);
 
   // Text enlargement may wrap navigation labels; reserve the rendered height.
   useEffect(() => {
@@ -175,82 +134,21 @@ export default function NavigationBar({
   const notifButtonRef = useRef<HTMLButtonElement>(null);
   const notifPanelRef = useRef<HTMLDivElement>(null);
   const unreadCount = notifications.filter((n) => !n.read).length;
-
-  // 按钮弹簧动画
-  const buttonSprings = useRef<Map<string, SpringValue>>(new Map());
-  const [buttonStates, setButtonStates] = useState<Map<string, { scale: number; glow: number }>>(new Map());
-
-  // 初始化按钮弹簧
-  const getButtonSpring = useCallback((key: string) => {
-    if (!buttonSprings.current.has(key)) {
-      buttonSprings.current.set(key, new SpringValue(1));
-    }
-    return buttonSprings.current.get(key)!;
-  }, []);
-
-  // 动画循环（reducedMotion 时跳过 RAF，直接落到目标值）
+  const previousUnread = useRef<{ owner: string; ids: Set<string>; nextPulse: number } | null>(null);
   useEffect(() => {
-    if (reducedMotion) return;
-    let lastTime = performance.now();
-
-    const animate = (currentTime: number) => {
-      const dt = Math.min((currentTime - lastTime) / 1000, 0.05);
-      lastTime = currentTime;
-
-      let needsUpdate = false;
-
-      // 更新按钮弹簧
-      const newStates = new Map<string, { scale: number; glow: number }>();
-      buttonSprings.current.forEach((spring, key) => {
-        if (spring.update(dt)) {
-          needsUpdate = true;
-        }
-        newStates.set(key, {
-          scale: spring.current,
-          glow: Math.max(0, (spring.current - 1) * 10),
-        });
-      });
-
-      if (needsUpdate) {
-        setButtonStates(new Map(newStates));
-      }
-
-      rafRef.current = requestAnimationFrame(animate);
-    };
-
-    rafRef.current = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [reducedMotion]);
-
-  // 按钮鼠标事件
-  const handleButtonEnter = useCallback((key: Page) => {
-    setHovered(key);
-    const spring = getButtonSpring(key);
-    if (reducedMotion) { setButtonStates((m) => new Map(m).set(key, { scale: 1.08, glow: 0.8 })); return; }
-    spring.setTarget(1.08);
-    spring.velocity = 2;
-  }, [getButtonSpring, reducedMotion]);
-
-  const handleButtonLeave = useCallback((key: Page) => {
-    setHovered(null);
-    const spring = getButtonSpring(key);
-    if (reducedMotion) { setButtonStates((m) => new Map(m).set(key, { scale: 1, glow: 0 })); return; }
-    spring.setTarget(1);
-  }, [getButtonSpring, reducedMotion]);
-
-  const handleButtonDown = useCallback((key: Page) => {
-    const spring = getButtonSpring(key);
-    if (reducedMotion) { setButtonStates((m) => new Map(m).set(key, { scale: 0.92, glow: 0 })); return; }
-    spring.setTarget(0.92);
-    spring.velocity = -3;
-  }, [getButtonSpring, reducedMotion]);
-
-  const handleButtonUp = useCallback((key: Page) => {
-    const spring = getButtonSpring(key);
-    if (reducedMotion) { setButtonStates((m) => new Map(m).set(key, { scale: 1, glow: 0 })); return; }
-    spring.setTarget(1.05);
-    spring.velocity = 5;
-  }, [getButtonSpring, reducedMotion]);
+    if (notificationLoading || !notificationScopeCurrent) return;
+    const prior = previousUnread.current;
+    const ids = new Set(notificationState.rows.filter(note => !note.read).map(note => note.id));
+    const sameOwner = prior?.owner === notificationOwner;
+    const now = performance.now();
+    let nextPulse = sameOwner ? prior.nextPulse : 0;
+    if (!showNotifications && !reducedMotion && !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+      sameOwner && now >= nextPulse && Array.from(ids).some(id => !prior.ids.has(id))) {
+      notifButtonRef.current?.animate([{ filter:"brightness(1)" }, { filter:"brightness(1.14)" }, { filter:"brightness(1)" }], { duration:220 });
+      nextPulse = now + 1000;
+    }
+    previousUnread.current = { owner: notificationOwner, ids, nextPulse };
+  }, [notificationState.rows, notificationOwner, notificationScopeCurrent, notificationLoading, reducedMotion, showNotifications]);
 
   // 实时时钟
   useEffect(() => {
@@ -435,7 +333,7 @@ export default function NavigationBar({
         style={{ "--weather-glow": glowColor } as React.CSSProperties}
         aria-label="主导航"
       >
-        <div className="nav-bar-inner">
+        <LiquidGlassSurface variant="bar" className="nav-bar-inner">
           {/* 品牌恒星标记（与 splash 共享 layoutId 动画） */}
           <div className="nav-brand-core">
             {showBrandCore ? (
@@ -488,31 +386,20 @@ export default function NavigationBar({
             } as React.CSSProperties}
           >
             <div
+              ref={tabTrack}
               className="nav-tabs-track"
               style={{ transform: `translateX(-${windowStart * 100 / WINDOW_SIZE}%)` }}
             >
               {PAGE_TABS.map((tab) => {
-                const state = buttonStates.get(tab.key) || { scale: 1, glow: 0 };
                 const isActive = page === tab.key;
-                const isHovered = hovered === tab.key;
 
                 return (
                   <button
                     key={tab.key}
                     type="button"
-                    className={`nav-tab ${isActive ? "active" : ""} ${isHovered ? "hovered" : ""} ${scrollPulse === tab.key ? "pulse" : ""}`}
-                    style={{
-                      transform: `scale(${state.scale})`,
-                      boxShadow: isHovered || isActive
-                        ? `0 ${4 * state.scale}px ${12 * state.scale}px rgba(0,0,0,0.3), 0 0 ${20 + state.glow * 2}px color-mix(in srgb, var(--glow-warm) ${15 + state.glow}%, transparent)`
-                        : undefined,
-                    }}
+                    className={`nav-tab ${isActive ? "active" : ""} ${scrollPulse === tab.key ? "pulse" : ""}`}
                     disabled={locked}
                     onClick={() => handleTabClick(tab.key)}
-                    onMouseEnter={() => handleButtonEnter(tab.key)}
-                    onMouseLeave={() => handleButtonLeave(tab.key)}
-                    onMouseDown={() => handleButtonDown(tab.key)}
-                    onMouseUp={() => handleButtonUp(tab.key)}
                     aria-label={tab.label}
                     aria-current={isActive ? "page" : undefined}
                     title={tab.label}
@@ -575,7 +462,7 @@ export default function NavigationBar({
               aria-expanded={showNotifications}
             >
               <span className="nav-notif-icon"><Bell size={15} strokeWidth={1.8} /></span>
-              {unreadCount > 0 && <span className="nav-notif-badge">{unreadCount}</span>}
+              {unreadCount > 0 && <span className="nav-notif-badge" aria-label={`${unreadCount} 条未读通知`}>{unreadCount}</span>}
             </button>
 
             {showNotifications && (
@@ -612,7 +499,7 @@ export default function NavigationBar({
               </div>
             )}
           </div>
-        </div>
+        </LiquidGlassSurface>
       </nav>
 
       <style>{`
@@ -848,7 +735,7 @@ export default function NavigationBar({
           font-size: var(--text-label-size);
           letter-spacing: 0.04em;
           cursor: pointer;
-          transition: color 0.15s, border-color 0.15s, background 0.15s;
+          transition: color 0.15s, border-color 0.15s, background 0.15s, scale 0.12s ease-out;
           white-space: nowrap;
           transform-origin: center center;
           text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
@@ -856,6 +743,9 @@ export default function NavigationBar({
           outline: none; line-height: var(--text-label-line); }
 
         /* 焦点状态 - 键盘导航 */
+        @media (prefers-reduced-motion: no-preference) {
+          :root:not([data-reduced-motion=true]) .nav-tab:enabled:active { scale: .97; }
+        }
         .nav-tab:focus-visible {
           border-color: var(--glow-warm);
           box-shadow: 0 0 0 2px color-mix(in srgb, var(--glow-warm) 40%, transparent);

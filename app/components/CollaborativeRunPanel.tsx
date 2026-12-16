@@ -1,4 +1,5 @@
 "use client";
+import { useCompositionGuard } from "@/app/hooks/useCompositionGuard";
 
 import SquishSwitch from "@/app/components/SquishSwitch";
 import { StudioContextTrace } from "./StudioContextTrace";
@@ -27,6 +28,7 @@ export default function CollaborativeRunPanel(props: Props) {
 }
 
 function CollaborativeRunView({ currentConstraints, onDispatch, onAuthRequired, signedIn, compact = false, onRunningChange, onInspection, draftValue, onDraftChange }: Props) {
+  const composition = useCompositionGuard();
   const [projects, setProjects] = useState<Project[]>([]);
   const [catalogRevision, setCatalogRevision] = useState(0);
   const [catalogLoading, setCatalogLoading] = useState(signedIn);
@@ -211,7 +213,7 @@ function CollaborativeRunView({ currentConstraints, onDispatch, onAuthRequired, 
     {signedIn && <CollaborativeRunHistory selectedId={run?.id} disabled={running} revision={historyRevision} onSelect={id => void openRun(id)} />}
     {signedIn && catalogLoading && <p className="collab-panel__feedback" role="status">正在读取项目与角色…</p>}
     {signedIn && catalogError && <div className="collab-panel__feedback" role="alert"><p>{catalogError}</p><button type="button" className="studio-context-action" disabled={running || catalogLoading} onClick={() => setCatalogRevision(value => value + 1)}>重新读取项目与角色</button></div>}
-    <form onSubmit={start} className="collab-panel__form">
+    <form {...composition.handlers} onSubmit={start} className="collab-panel__form">
       <textarea disabled={running} className="collab-border-flow" value={task} onChange={event => setTask(event.target.value)} placeholder="描述这次要讨论的创作任务" aria-label="多角色协作任务" />
       <div className="collab-panel__controls">
         <StudioSelect disabled={running || teamDirty || (signedIn && (catalogLoading || Boolean(catalogError)))} value={projectId} onChange={value => { setProjectId(value); setNotice(""); }} label="选择创作项目"

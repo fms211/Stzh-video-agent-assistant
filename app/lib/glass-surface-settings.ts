@@ -32,7 +32,7 @@ export const GLASS_SURFACE_CONTROLS = [
   { key: "borderRadius", label: "圆角", min: 12, max: 60, step: 1, unit: "px", group: "main", hint: "胶囊控件保留完整圆角，窄屏面板最大为 24px。" },
   { key: "backgroundOpacity", label: "底色不透明度", min: 0, max: 1, step: .01, unit: "", group: "main", hint: "0 最清透，1 为实色底板。" },
   { key: "saturation", label: "饱和度", min: 0, max: 3, step: .05, unit: "", group: "main", hint: "只调节玻璃后的背景色彩。" },
-  { key: "borderWidth", label: "折射边缘宽度", min: 0, max: .5, step: .01, unit: "", group: "main", hint: "系数 × 面板较短边 ÷ 2，限制在内侧 12px；0 关闭折射边缘。" },
+  { key: "borderWidth", label: "折射边缘宽度", min: 0, max: .5, step: .01, unit: "", group: "main", hint: "数值越大，折射范围越宽。最大 12 像素，设为 0 可关闭。" },
   { key: "blur", label: "折射图平滑", min: 0, max: 50, step: 1, unit: "px", group: "main", hint: "平滑位移图，不添加表面磨砂。" },
   { key: "distortionScale", label: "折射强度", min: -300, max: 300, step: 1, unit: "", group: "main", hint: "正负值改变折射方向，0 关闭基本位移。" },
   { key: "brightness", label: "位移图亮度", min: 0, max: 100, step: 1, unit: "%", group: "advanced", hint: "50 为中性位移，偏离后会改变背景位置。" },

@@ -1,4 +1,5 @@
 "use client";
+import { useCompositionGuard } from "@/app/hooks/useCompositionGuard";
 import { LiquidMaterialBackdrop } from "@/app/components/LiquidMaterialBackdrop";
 import { MaterialSelect } from "@/app/components/MaterialSelect";
 
@@ -38,6 +39,7 @@ function MemoryDialog({ label, onClose, busy = false, children, compact = false 
 }
 
 export function StudioMemoryManager({ mode, onClose }: { mode: StudioMode; onClose: () => void }) {
+  const composition = useCompositionGuard();
   const [client] = useState(() => captureStudioMemoryClient());
   const [rows, setRows] = useState<MemoryRow[]>([]);
   const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([]);
@@ -145,7 +147,10 @@ export function StudioMemoryManager({ mode, onClose }: { mode: StudioMode; onClo
   return <>
     <MemoryDialog label="创意记忆" onClose={() => navigate("close")} busy={busy}>
       <div className="studio-memory-panel">
-        <header className="studio-memory-head"><div><span className="studio-memory-eyebrow"><Brain size={15} /> CREATIVE MEMORY</span><h2>创意记忆</h2><p>保存你愿意复用的偏好与约定，由你决定是否使用。</p></div><button type="button" className="studio-memory-icon" aria-label="关闭创意记忆" disabled={busy} onClick={() => navigate("close")} autoFocus><X size={18} /></button></header>
+        <header className="studio-memory-head"><div><span className="studio-memory-eyebrow"><Brain size={15} /> 个人偏好</span><h2>创意记忆</h2><p>在这里管理可以重复使用的创作偏好。</p></div><button type="button" className="studio-memory-icon" aria-label="关闭创意记忆"
+          aria-disabled={busy || undefined} onClick={() => { if (!busy) navigate("close"); }} autoFocus>
+          <X size={18} />
+        </button></header>
         <p className="studio-memory-stage" role="status">{contextStatusDescription(mode, contextStatus?.byMode[mode] ?? null)}</p>
         <details className="studio-memory-help"><summary>四模式配置状态</summary>
           <ul>{(Object.keys(studioModeLabels) as StudioMode[]).map(item => <li key={item}>{contextStatusDescription(item, contextStatus?.byMode[item] ?? null)}</li>)}</ul>
@@ -159,16 +164,16 @@ export function StudioMemoryManager({ mode, onClose }: { mode: StudioMode; onClo
         {notice && <p className="studio-memory-notice" role="status">{notice}</p>}
         <div className="studio-memory-columns" aria-busy={busy}>
           <section className="studio-memory-list" aria-label="已保存记忆"><div className="studio-memory-list-heading">已载入 {rows.length} 条 <span>仅筛选已载入条目</span></div>
-            {!loaded ? <p className="studio-memory-empty">{busy ? "正在读取记忆…" : "暂时无法读取，点击刷新重试。"}</p> : !shown.length ? <p className="studio-memory-empty">{query ? "没有匹配的记忆。" : "还没有记忆。从右侧写下第一条偏好。"}</p> : shown.map(item => <button type="button" className={`studio-memory-card${selected?.id === item.id ? " is-selected" : ""}`} aria-pressed={selected?.id === item.id} disabled={busy} onClick={() => navigate(item)} key={item.id}><span className="studio-memory-card-meta"><span>{scopeLabel(item)}</span><span className={`studio-memory-state${memoryState(item) === "已确认" ? " is-confirmed" : ""}`}>{memoryState(item)}</span></span><span className="studio-memory-card-content">{item.content}</span></button>)}
+            {!loaded ? <p className="studio-memory-empty">{busy ? "正在读取记忆…" : "暂时无法读取，点击刷新重试。"}</p> : !shown.length ? <p className="studio-memory-empty">{query ? "没有匹配的记忆。" : "还没有保存的偏好。点击「新增」写下第一条。"}</p> : shown.map(item => <button type="button" className={`studio-memory-card${selected?.id === item.id ? " is-selected" : ""}`} aria-pressed={selected?.id === item.id} disabled={busy} onClick={() => navigate(item)} key={item.id}><span className="studio-memory-card-meta"><span>{scopeLabel(item)}</span><span className={`studio-memory-state${memoryState(item) === "已确认" ? " is-confirmed" : ""}`}>{memoryState(item)}</span></span><span className="studio-memory-card-content">{item.content}</span></button>)}
             {nextCursor && <button type="button" disabled={busy} onClick={() => void act(() => load(true))}>加载更多记忆</button>}
           </section>
-          <section className="studio-memory-editor" aria-label={selected ? "编辑记忆" : "新增记忆"}><h3>{selected ? "编辑记忆" : "写下一条记忆"}</h3><form onSubmit={event => { event.preventDefault(); if (!busy && !conflict) save(); }}>
+          <section className="studio-memory-editor" aria-label={selected ? "编辑记忆" : "新增记忆"}><h3>{selected ? "编辑记忆" : "写下一条记忆"}</h3><form {...composition.handlers} onSubmit={event => { event.preventDefault(); if (!busy && !conflict) save(); }}>
             <fieldset disabled={busy}><label>记忆内容<textarea aria-label="记忆内容" rows={6} maxLength={4000} value={draft.content} onChange={event => changeDraft({ content: event.target.value })} placeholder="例如：产品介绍偏好工业极简风格，正文保持简洁。" required /></label><span className="studio-memory-count">{draft.content.length}/4000</span>
               <div className="studio-memory-fields"><label>使用范围<MaterialSelect aria-label="记忆使用范围" value={scopeValue} onValueChange={selectedValue => changeDraft({ scope: selectedValue === "user" ? { kind: "user" } : { kind: "project", projectId: selectedValue } })}><option value="user">账户通用</option>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}{draft.scope.kind === "project" && !projects.some(project => project.id === (draft.scope.kind === "project" ? draft.scope.projectId : "")) && <option value={draft.scope.projectId}>原项目（当前不可用）</option>}{scopeValue === "existing" && <option value="existing">保留原会话／运行范围</option>}</MaterialSelect></label><label>对应参数<MaterialSelect aria-label="记忆对应参数" value={draft.slot} onValueChange={selectedValue => changeDraft({ slot: selectedValue })}><option value="">一般背景</option><option value="style">风格</option><option value="aspect">画幅</option><option value="duration">时长</option><option value="camera">运镜</option><option value="composition">构图</option>{draft.slot && !["style", "aspect", "duration", "camera", "composition"].includes(draft.slot) && <option value={draft.slot}>{draft.slot}</option>}</MaterialSelect></label></div>
               {projectError && <p className="studio-memory-help">{projectError}</p>}
               <label>内容类型<MaterialSelect aria-label="记忆内容类型" disabled={Boolean(selected) || busy} value={draft.claimKind} onValueChange={selectedValue => changeDraft({ claimKind: selectedValue as MemoryDraft["claimKind"] })}><option value="preference">个人偏好</option><option value="constraint">创作约定</option><option value="observation">待核实的陈述</option>{selected && !["preference", "constraint", "observation"].includes(selected.claimKind) && <option value={selected.claimKind}>{selected.claimKind === "mechanism" ? "机制说明" : "待验证假说"}</option>}</MaterialSelect></label>
             </fieldset>
-            <p className="studio-memory-help">保存后需确认才能参与检索。确认使用不代表事实已经核验；当前对话中的明确要求优先。</p>
+            <p className="studio-memory-help">确认后才会参与检索。当前对话的明确要求优先，事实仍需核实。</p>
             {selected && !selected.source.recordId.startsWith("manual:") && <div className="studio-memory-source">
               <button type="button" disabled={busy} onClick={() => void act(async () => { const value = await client.source(selected.id); if (live.current) setSourcePreview(value); })}>查看当前来源</button>
               {sourcePreview && <><div className="studio-memory-source-preview">

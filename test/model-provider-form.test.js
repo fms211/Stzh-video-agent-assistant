@@ -11,7 +11,7 @@ function fixture(){
   const presets={};vm.runInNewContext(compile("../app/lib/provider-presets.ts"),{exports:presets,URL});value={...presets.emptyProvider,apiKey:"synthetic",vendorId:"mimo",baseUrl:"https://api.xiaomimimo.com/v1"};
   const moduleObject={exports:{}};
   vm.runInNewContext(compile("../app/components/ModelProviderForm.tsx"),{exports:moduleObject.exports,AbortController,DOMException,URL,
-    require:name=>name==="react"?hooks:name==="react/jsx-runtime"?runtime:name.endsWith("provider-presets")?presets:name.endsWith("creative-agent-api")?{creativeApi:(_route,options)=>new Promise((resolve,reject)=>reads.push({resolve,reject,...options}))}:new Proxy({},{get:()=>()=>null})});
+    require:name=>name==="@/app/hooks/useCompositionGuard"?require("./helpers/composition-hook.cjs")(hooks):name==="react"?hooks:name==="react/jsx-runtime"?runtime:name.endsWith("provider-presets")?presets:name.endsWith("creative-agent-api")?{creativeApi:(_route,options)=>new Promise((resolve,reject)=>reads.push({resolve,reject,...options}))}:new Proxy({},{get:()=>()=>null})});
   function render(){cursor=0;tree=moduleObject.exports.ModelProviderForm({value,editingProviderId:null,hasSavedSecret:false,busy:false,onChange:next=>{value=next;},onSubmit(){},onCancel(){}});effects.splice(0).forEach(fn=>fn());return tree;}
   function nodes(node=tree){if(!node||typeof node!=="object")return[];if(Array.isArray(node))return node.flatMap(child=>nodes(child??null));const children=node.props?.children;return[node,...(Array.isArray(children)?children:[children]).flatMap(child=>nodes(child??null))];}
   function field(suffix){return nodes().find(node=>node.props?.id===`provider-form-fixture-${suffix}`);}

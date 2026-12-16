@@ -2635,6 +2635,21 @@ textarea::placeholder {
   font-size: var(--text-caption-size); line-height: var(--text-caption-line); }
 
 /* ── 创意工坊统一工作台布局骨架（cws-*，规划 §1.2）── */
+.cws-research-recovery { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.cws-research-recovery p { margin:0; flex:1 1 180px; overflow-wrap:anywhere; }
+.cws-research-recovery__actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.cws-research-recovery__actions button { min-height:44px; padding:8px 10px; border:1px solid var(--border-subtle); border-radius:var(--shape-control); background:var(--space-panel); color:var(--foreground); font:inherit; font-size:var(--text-label-size); line-height:var(--text-label-line); cursor:pointer; }
+.cws-research-recovery__actions button:focus-visible { outline:2px solid var(--glow-warm); outline-offset:2px; }
+.cws-research-recovery__close { min-width:44px; display:inline-flex; justify-content:center; align-items:center; }
+.cws-research-recovery__menu { display:none; min-width:44px; min-height:44px; border:1px solid var(--border-subtle); border-radius:var(--shape-control); color:var(--foreground); background:var(--space-panel); cursor:pointer; }
+.cws-research-recovery__menu:focus-visible { outline:2px solid var(--glow-warm); outline-offset:2px; }
+.cws-research-recovery__dialog-actions { display:flex !important; }
+@media (max-width: 640px) {
+  .cws-research-recovery { padding-block:4px; flex-wrap:nowrap; }
+  .cws-research-recovery>p { min-width:0; flex:1; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+  .cws-research-recovery>.cws-research-recovery__actions { display:none; }
+  .cws-research-recovery__menu { display:inline-flex; align-items:center; justify-content:center; }
+}
 .cws-workspace {
   width: min(100% - 32px, 1440px);
   height: 100svh;
@@ -3611,7 +3626,7 @@ body .product-shell .coze-dialogue .msg-agent {
   padding: 0; border: 0; background: transparent; box-shadow: none;
   animation: none; overflow-wrap: anywhere;
 }
-body .product-shell .coze-dialogue .msg-agent p { margin: 0 0 8px; line-height: var(--text-body-line); }
+body .product-shell .coze-dialogue .msg-agent p { margin: 0 0 .75rem; }
 body .product-shell .coze-dialogue .msg-agent p:last-child { margin-bottom: 0; }
 body .product-shell .coze-dialogue .msg-agent li { line-height: var(--text-body-line); }
 body .product-shell .coze-dialogue .msg-agent :is(.md-code-block, .md-table-wrap) {

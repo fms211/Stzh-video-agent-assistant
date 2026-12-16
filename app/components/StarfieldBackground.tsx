@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useMemo, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
+import { useVisualSettings } from "@/app/visuals/StarSurface";
 import * as THREE from "three";
 import gsap from "gsap";
 
@@ -304,17 +305,21 @@ export default function StarfieldBackground({ thinkingMode = false, phase = "spl
   morphKey?: number;
   densityFactor?: number;
 }) {
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const { reduced, paused } = useVisualSettings();
+  // 在挂载 Three 场景前确认浏览器实际允许创建上下文。
+  const [available] = useState(() => {
+    try {
+      const probe = document.createElement("canvas").getContext("webgl2", { powerPreference: "low-power" });
+      if (!probe) return false;
+      probe.getExtension("WEBGL_lose_context")?.loseContext();
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const reducedMotion = reduced || !available;
   const wrapRef = useRef<HTMLDivElement>(null);
   const mode: "dust" | "ring-backdrop" = phase === "workspace" ? "ring-backdrop" : "dust";
-
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-    const cb = () => setReducedMotion(mq.matches);
-    mq.addEventListener("change", cb);
-    return () => mq.removeEventListener("change", cb);
-  }, []);
 
   // 幻变：进入工作区时尘埃层收缩退让给星环（reduced motion 直接隐藏到终态）
   useEffect(() => {
@@ -338,7 +343,7 @@ export default function StarfieldBackground({ thinkingMode = false, phase = "spl
 
   return (
     <div ref={wrapRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-20">
-      <Canvas camera={{ position: [0, 0, 5], fov: 70 }} dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }}>
+      <Canvas frameloop={paused ? "never" : "always"} camera={{ position: [0, 0, 5], fov: 70 }} dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }}>
         <Scene thinkingMode={thinkingMode} mode={mode} densityFactor={densityFactor} />
       </Canvas>
     </div>

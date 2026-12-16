@@ -46,6 +46,7 @@ function harness(overrides = {}) {
   const noop = () => {};
   const modules = {
     react,
+    "@/app/hooks/useCompositionGuard": require("./helpers/composition-hook.cjs")(react),
     "react/jsx-runtime": { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: "fragment" },
     "./AuthProvider": { useAuth: () => ({ user: { id: 1 } }) },
     "@/app/hooks/useSessionProject": { useSessionProject: () => ({ projectId: "", ready: true, select: noop }) },

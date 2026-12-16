@@ -16,5 +16,12 @@ export default function GalleryImage({ item }: { item: MediaItem }) {
   </span>;
   return <Image src={item.url} alt={item.sessionTitle} width={320} height={240}
     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-    unoptimized={needsUnoptimized(item.url)} onError={() => setFailed(true)} />;
+    unoptimized={needsUnoptimized(item.url)}
+    onLoad={event=>{
+      const image=event.currentTarget;
+      image.parentElement?.setAttribute("data-media","ready");
+      if(!matchMedia("(prefers-reduced-motion: reduce)").matches && document.documentElement.dataset.reducedMotion!=="true"){
+        image.animate([{opacity:0},{opacity:1}],{duration:200,easing:"ease-out"});
+      }
+    }} onError={() => setFailed(true)} />;
 }

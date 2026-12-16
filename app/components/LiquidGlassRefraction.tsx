@@ -7,6 +7,7 @@ import { glassDisplacementMap } from "@/app/lib/glass-displacement-map";
 export function LiquidGlassRefraction({ host, settings, filterId, onAvailable, strength = 1 }: {
   host: RefObject<HTMLDivElement | null>; strength?: number; settings: GlassSurfaceSettings; filterId: string; onAvailable: (available: boolean) => void;
 }) {
+  const {borderRadius,borderWidth,brightness,opacity}=settings;
   const [map, setMap] = useState<ReturnType<typeof glassDisplacementMap> | null>(null);
   const stableId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   useEffect(() => {
@@ -20,12 +21,12 @@ export function LiquidGlassRefraction({ host, settings, filterId, onAvailable, s
       if (stopped || !visible || document.hidden || element.closest('[inert], [hidden]')) return;
       const width = element.clientWidth, height = element.clientHeight;
       if (!width || !height) return;
-      const radius = Math.min(parseFloat(getComputedStyle(element).borderTopLeftRadius) || settings.borderRadius, width / 2, height / 2);
+      const radius = Math.min(parseFloat(getComputedStyle(element).borderTopLeftRadius) || borderRadius, width / 2, height / 2);
       const key = `${width}:${height}:${radius}`;
       if (key === last) return;
       lastPaint = performance.now();
       try {
-        const next = glassDisplacementMap(width, height, radius, settings);
+        const next = glassDisplacementMap(width, height, radius, {borderWidth,brightness,opacity});
         if (!stopped) { setMap(next); onAvailable(true); last = key; }
       } catch { if (!stopped) onAvailable(false); }
     };
@@ -44,7 +45,7 @@ export function LiquidGlassRefraction({ host, settings, filterId, onAvailable, s
     const onVisibility = () => { if (!document.hidden) schedule(); else { cancelAnimationFrame(frame); clearTimeout(timer); frame = 0; timer = 0; } };
     document.addEventListener("visibilitychange", onVisibility); schedule();
     return () => { stopped = true; cancelAnimationFrame(frame); clearTimeout(timer); observer.disconnect(); visibility.disconnect(); document.removeEventListener("visibilitychange", onVisibility); };
-  }, [host, settings, onAvailable]);
+  }, [host, borderRadius, borderWidth, brightness, opacity, onAvailable]);
 
   const channel = "B";
   return <><span aria-hidden="true" className="cws-glass__curve-edge" style={{ maskImage: map ? `url(${map.mask})` : "none", WebkitMaskImage: map ? `url(${map.mask})` : "none", visibility: map ? "visible" : "hidden", "--liquid-filter": `url(#${filterId})` } as CSSProperties} /><svg className="cws-glass__filters" aria-hidden="true" focusable="false"><defs>

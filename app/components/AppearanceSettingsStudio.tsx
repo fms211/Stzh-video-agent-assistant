@@ -10,35 +10,39 @@ import { MaterialSelect } from "@/app/components/MaterialSelect";
 import SquishSwitch from "@/app/components/SquishSwitch";
 import HistoryRetentionSettings from "./HistoryRetentionSettings";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { X, Palette, Image as ImageIcon, Sparkles, MessageSquare, Download, Link2, Pause, Play, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { X, Palette, Image as ImageIcon, Sparkles, Eye, Layers3, MessageSquare, Download, Link2, Pause, Play, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { THEMES, DEFAULT_THEME } from "@/app/lib/theme-registry";
 import { getPreferences, savePreferences, resetPreferences, type UserPreferences } from "@/app/lib/preferences";
 import type { WorkspaceThemeSnapshot } from "@/app/lib/workspace-theme-store";
 import { saveSettingToServer } from "@/app/lib/server-sync";
 import { useAuth } from "./AuthProvider";
-import type { WallpaperAppearance, WallpaperAsset, GlassPreset, GlassSettings } from "@/app/lib/appearance-types";
-import { DEFAULT_WALLPAPER_APPEARANCE, THEME_ENERGY_STATES, defaultGlassSettings } from "@/app/lib/appearance-types";
+import type { WallpaperAppearance, WallpaperAsset, GlassSettings } from "@/app/lib/appearance-types";
+import { DEFAULT_WALLPAPER_APPEARANCE, THEME_ENERGY_STATES, defaultGlassSettings, normalizeGlassSettings } from "@/app/lib/appearance-types";
 import { createVideoPosterBlob, listWallpapers, deleteWallpaper, touchWallpaper, putWallpaper, validateWallpaperInput } from "@/app/lib/wallpaper-store";
 import { WallpaperLayer } from "./WallpaperLayer";
 import { LiquidGlassSurface } from "./LiquidGlassSurface";
+import { ParameterRange } from "./ParameterRange";
 import { GlassSurfaceSettingsPanel } from "./GlassSurfaceSettingsPanel";
-import { CLEAR_GLASS_SURFACE } from "@/app/lib/glass-surface-settings";
 import dynamic from "next/dynamic";
 import { GalaxySettingsPanel } from "./GalaxySettingsPanel";
 import { CozeGlowSettingsPanel } from "./CozeGlowSettingsPanel";
 import { DialogueLoaderSettingsPanel } from "./DialogueLoaderSettingsPanel";
+import TypographySettingsPanel from "./TypographySettingsPanel";
+import { useTypography } from "./TypographyProvider";
+import { useCompositionGuard } from "@/app/hooks/useCompositionGuard";
 import { galaxyHueFromHex } from "@/app/lib/galaxy-settings";
 
 const GalaxyBackground = dynamic(() => import("./GalaxyBackground"), { ssr: false });
 
-type StudioSection = "theme" | "wallpaper" | "galaxy" | "glow" | "loader" | "effects" | "chat" | "export";
+type StudioSection = "theme" | "wallpaper" | "galaxy" | "glow" | "loader" | "typography" | "effects" | "chat" | "export";
 
 const SECTIONS: Array<{ key: StudioSection; label: string; icon: typeof Palette }> = [
   { key: "theme", label: "外观主题", icon: Palette },
   { key: "wallpaper", label: "壁纸与玻璃", icon: ImageIcon },
   { key: "galaxy", label: "银河星场", icon: Sparkles },
-  { key: "glow", label: "对话边缘光", icon: Sparkles },
+  { key: "glow", label: "智能体与星环", icon: Sparkles },
   { key: "loader", label: "等待动效", icon: Sparkles },
+  { key: "typography", label: "字体与排版", icon: SlidersHorizontal },
   { key: "effects", label: "界面效果", icon: Sparkles },
   { key: "chat", label: "对话与工作流", icon: MessageSquare },
   { key: "export", label: "导出与数据", icon: Download },
@@ -74,10 +78,20 @@ export function AppearanceSettingsStudio({
   onThemeRetry,
 }: Props) {
   const { user } = useAuth();
+  const typography = useTypography();
+  const composition = useCompositionGuard();
+  useEffect(() => { if (!open) typography.cancel(); }, [open, typography.cancel]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const outsidePress = useRef(false);
-  const [section, setSection] = useState<StudioSection>("theme");
+  const [categoriesOpen,setCategoriesOpen] = useState(false);
+  const categoryTrigger=useRef<HTMLButtonElement>(null);
+  const [section, setSection] = useState<StudioSection>("glow");
+  useEffect(() => {
+    const jump = () => setSection("glow");
+    window.addEventListener("tszh:light-studio",jump);
+    return () => window.removeEventListener("tszh:light-studio",jump);
+  }, []);
   const [prefs, setPrefs] = useState<UserPreferences>(getPreferences());
   const [wallpapers, setWallpapers] = useState<WallpaperAsset[]>([]);
   const [wallpaperRevision, setWallpaperRevision] = useState(0);
@@ -103,14 +117,30 @@ export function AppearanceSettingsStudio({
   const [urlDraft, setUrlDraft] = useState("");
   const [urlKind, setUrlKind] = useState<"image" | "video">("image");
   const [previewVideoPaused, setPreviewVideoPaused] = useState(false);
-  const [advancedGlassOpen, setAdvancedGlassOpen] = useState(false);
+  const [materialTab,setMaterialTab] = useState<"glass"|"wallpaper">("glass");
+  const [peeking,setPeeking] = useState(false);
+  const glassTab = section==="wallpaper" && materialTab==="glass";
+  const peekTrigger = useRef<HTMLButtonElement>(null);
+  const returnEditor = useRef<HTMLButtonElement>(null);
+  const resumeEditing = () => {
+    setPeeking(false);
+    requestAnimationFrame(()=>peekTrigger.current?.focus({preventScroll:true}));
+  };
+  useLayoutEffect(()=>{
+    if(peeking)returnEditor.current?.focus({preventScroll:true});
+  },[peeking]);
 
   const appearance = localAppearance;
   const selectedTheme = useMemo(() => THEMES.find((item) => item.id === theme) ?? THEMES[0], [theme]);
 
   useLayoutEffect(() => {
-    if (open && contentRef.current) contentRef.current.scrollTop = 0;
-  }, [open, section]);
+    if(open && contentRef.current) {
+      contentRef.current.scrollTop=0;
+      if (document.documentElement.dataset.reducedMotion!=="true" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+        contentRef.current.animate?.([{opacity:.72,translate:"4px 0"},{opacity:1,translate:"0 0"}],{duration:150,easing:"ease-out"});
+      }
+    }
+  }, [open, section, materialTab]);
 
   useLayoutEffect(() => {
     settingsGeneration.current++;
@@ -127,6 +157,16 @@ export function AppearanceSettingsStudio({
   // 打开时刷新数据 + 焦点入框
   useEffect(() => {
     if (!open) return;
+    const url=new URL(window.location.href);
+    const startOnGlass=url.searchParams.get("glass")==="1";
+    if(startOnGlass){
+      url.searchParams.delete("glass");
+      window.history.replaceState(window.history.state,"",url);
+    }
+    setSection(startOnGlass ? "wallpaper" : "glow");
+    setMaterialTab("glass");
+    setPeeking(false);
+    setCategoriesOpen(false);
     setDirty(false);
     setGlassDirty(false);
     setGlassLinkPending(false);
@@ -178,12 +218,12 @@ export function AppearanceSettingsStudio({
 
   // 未保存壁纸裁切离开确认
   const requestClose = useCallback(() => {
-    if (dirty || glassDirty || glassLinkPending || wallpaperOperation.current) {
+    if (dirty || glassDirty || glassLinkPending || typography.dirty || wallpaperOperation.current) {
       setConfirmClose(true);
       return;
     }
     onClose();
-  }, [dirty, glassDirty, glassLinkPending, onClose]);
+  }, [dirty, glassDirty, glassLinkPending, typography.dirty, onClose]);
 
   const applyTheme = useCallback(
     (id: string) => {
@@ -193,21 +233,11 @@ export function AppearanceSettingsStudio({
     [onThemeChange],
   );
 
-  const setPresetGlass = useCallback(
-    (preset: GlassPreset) => {
-      const opacity = { clear: .24, balanced: .34, deep: .5 }[preset];
-      const next = { ...glass, preset, surface: { ...CLEAR_GLASS_SURFACE, backgroundOpacity: opacity } };
-      setGlass(next);
-      setGlassDirty(true);
-      onGlassSettingsPreview?.(next);
-    },
-    [glass, onGlassSettingsPreview],
-  );
-
   const updateGlass = useCallback((patch: Partial<GlassSettings>) => {
-    const next = { ...glass, ...patch };
+    const next = normalizeGlassSettings({ ...glass, ...patch });
+    setMessage("");
     setGlass(next);
-    setGlassDirty(true);
+    setGlassDirty(JSON.stringify(next)!==JSON.stringify(normalizeGlassSettings(savedGlassRef.current)));
     onGlassSettingsPreview?.(next);
   }, [glass, onGlassSettingsPreview]);
 
@@ -234,7 +264,7 @@ export function AppearanceSettingsStudio({
       setGlassLinkPending(!result.wallpaperLinked);
       if (result.wallpaperLinked) {
         setLocalAppearance(current => ({ ...current, dim: glass.wallpaperDim }));
-        setMessage("玻璃参数与壁纸压暗已保存到当前账号的本机设置");
+        setMessage("玻璃设置已保存");
       } else {
         setMessage("玻璃参数已保存；壁纸压暗联动未保存，可重试联动。取消不会撤销已保存的玻璃参数。");
       }
@@ -248,7 +278,7 @@ export function AppearanceSettingsStudio({
     onGlassSettingsPreview?.(savedGlassRef.current);
     setGlassDirty(false);
     setGlassLinkPending(false);
-    setMessage(glassLinkPending ? "已取消未完成的壁纸联动，保留最近保存的玻璃参数。" : "已取消玻璃调整，恢复最近保存的外观");
+    setMessage(glassLinkPending ? "已取消未完成的壁纸联动，保留最近保存的玻璃参数。" : "已恢复上次保存的玻璃设置");
   }, [onGlassSettingsPreview, glassLinkPending]);
 
   const updatePreference = useCallback(<K extends keyof UserPreferences,>(key: K, value: UserPreferences[K]) => {
@@ -390,8 +420,10 @@ export function AppearanceSettingsStudio({
   return (
     <>
       <dialog
+        {...composition.handlers}
         ref={dialogRef}
         className="cws-studio liquid-material-host"
+        data-glass-tab={glassTab ? "" : undefined} data-glass-peek={peeking ? "" : undefined}
         role="dialog"
         aria-modal="true"
         aria-label="个性化工作室"
@@ -400,6 +432,12 @@ export function AppearanceSettingsStudio({
           if (event.key === "Escape") {
             if (event.defaultPrevented || (event.target instanceof Element && event.target.closest('[role="listbox"]'))) return;
             event.preventDefault(); event.stopPropagation();
+            if (peeking) { resumeEditing(); return; }
+            if (categoriesOpen && !confirmClose) {
+              setCategoriesOpen(false);
+              categoryTrigger.current?.focus();
+              return;
+            }
             if (confirmClose) { setConfirmClose(false); dialogRef.current?.focus(); }
             else requestClose();
             return;
@@ -413,7 +451,7 @@ export function AppearanceSettingsStudio({
           if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) { event.preventDefault(); last.focus(); }
           else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         }}
-        onCancel={event => { event.preventDefault(); event.stopPropagation(); if (confirmClose) { setConfirmClose(false); dialogRef.current?.focus(); } else requestClose(); }}
+        onCancel={event => { event.preventDefault(); event.stopPropagation(); if (composition.composing.current) return; if (peeking) {resumeEditing();return;} if (confirmClose) { setConfirmClose(false); dialogRef.current?.focus(); } else requestClose(); }}
         onPointerDown={event => {
           const bounds = event.currentTarget.getBoundingClientRect();
           outsidePress.current = event.target === event.currentTarget && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom);
@@ -422,27 +460,46 @@ export function AppearanceSettingsStudio({
           const startedOutside = outsidePress.current;
           outsidePress.current = false;
           if (!startedOutside || event.target !== event.currentTarget) return;
+          if (peeking) { resumeEditing(); return; }
           const bounds = event.currentTarget.getBoundingClientRect();
           if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) requestClose();
         }}
       >
         <LiquidMaterialBackdrop />
-        <div className="cws-studio__head" inert={confirmClose}>
+        {peeking && <div className="glass-peek-tools">
+          <button type="button" className="cws-btn" ref={returnEditor} onClick={resumeEditing}>
+            <SlidersHorizontal size={16} aria-hidden="true"/>返回调节
+          </button>
+          <span>{glassDirty ? "预览中" : "已保存"}</span>
+        </div>}
+        <div className="cws-studio__head" inert={confirmClose || peeking}>
           <h2>个性化工作室</h2>
           <button type="button" autoFocus className="cws-studio__close" aria-label="关闭个性化工作室" onClick={requestClose}>
             <X size={16} />
           </button>
         </div>
-        <div className="cws-studio__body" inert={confirmClose}>
+        <div className="cws-studio__body" inert={confirmClose || peeking}>
           {/* 左侧分类 */}
-          <nav className="cws-studio__nav" aria-label="设置分类">
+          <nav className="cws-studio__nav" aria-label="设置分类" data-open={categoriesOpen ? "" : undefined}>
+            <button type="button" className="category-toggle" ref={categoryTrigger}
+              aria-expanded={categoriesOpen} onClick={()=>setCategoriesOpen(open=>!open)}>
+              <span>设置分类</span>
+              <strong>{SECTIONS.find(item=>item.key===section)?.label}</strong>
+              <i aria-hidden="true" />
+            </button>
             {SECTIONS.map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
                 type="button"
                 className={`cws-studio__nav-item${section === key ? " is-active" : ""}`}
                 aria-current={section === key ? "page" : undefined}
-                onClick={() => setSection(key)}
+                onClick={() => {
+                  setSection(key);
+                  if(categoriesOpen) {
+                    setCategoriesOpen(false);
+                    categoryTrigger.current?.focus({preventScroll:true});
+                  }
+                }}
               >
                 <Icon size={14} /> {label}
               </button>
@@ -481,13 +538,13 @@ export function AppearanceSettingsStudio({
                 </div>
                 <section className="cws-energy-preview" aria-label={`${selectedTheme.name} 能谱状态预览`}>
                   <div>
-                    <span>能谱预览</span>
-                    <small>仅展示主题 token；真实工作区仍由任务状态驱动</small>
+                    <span>任务状态颜色</span>
+                    <small>各状态的颜色会随主题变化。</small>
                   </div>
                   <div className="cws-energy-preview__states">
                     {THEME_ENERGY_STATES.map((state) => (
                       <span key={state} style={{ "--preview-energy": selectedTheme.energy[state] } as React.CSSProperties}>
-                        <i aria-hidden="true" /> {state}
+                        <i aria-hidden="true" /> {{ idle:"空闲", thinking:"思考中", running:"执行中", peak:"完成" }[state]}
                       </span>
                     ))}
                   </div>
@@ -498,7 +555,19 @@ export function AppearanceSettingsStudio({
               </div>
             )}
 
-            {section === "wallpaper" && (
+            {section === "wallpaper" && <div className="material-tabs" role="group" aria-label="壁纸与玻璃分类">
+              <button type="button" aria-pressed={glassTab} onClick={()=>setMaterialTab("glass")}>
+                <Layers3 size={16} aria-hidden="true"/>液态玻璃
+              </button>
+              <button type="button" aria-pressed={!glassTab} onClick={()=>setMaterialTab("wallpaper")}>
+                <ImageIcon size={16} aria-hidden="true"/>壁纸
+              </button>
+              {glassTab && <button ref={peekTrigger} className="glass-peek" type="button" onClick={()=>setPeeking(true)}>
+                <Eye size={16} aria-hidden="true"/>查看工坊
+              </button>}
+            </div>}
+            {glassTab && <GlassSurfaceSettingsPanel settings={glass} onChange={updateGlass} />}
+            {section === "wallpaper" && !glassTab && (
               <div className="cws-studio__wallpaper">
                 <div className="cws-studio__preview" aria-label="壁纸实时预览">
                   <div className="cws-studio__preview-starfield" style={{ opacity: appearance.starfieldOpacity * (previewAsset?.kind === "video" ? 0.28 : 0.55) }}>
@@ -540,85 +609,27 @@ export function AppearanceSettingsStudio({
                   </label>
                 </div>
 
-                <div className="cws-studio__row">
-                  <label>
-                    压暗强度
-                    <input type="range" min="0" max="0.6" step="0.01" value={appearance.dim} onChange={(e) => updateAppearance({ dim: Number(e.target.value) })} />
-                  </label>
-                </div>
-
                 <div className="cws-studio__row cws-studio__row--ranges">
-                  <label>焦点 X {Math.round(appearance.focalX)}%
-                    <input type="range" min="0" max="100" value={appearance.focalX} disabled={appearance.fit !== "cover"} onChange={(e) => updateAppearance({ focalX: Number(e.target.value) })} />
-                  </label>
-                  <label>焦点 Y {Math.round(appearance.focalY)}%
-                    <input type="range" min="0" max="100" value={appearance.focalY} disabled={appearance.fit !== "cover"} onChange={(e) => updateAppearance({ focalY: Number(e.target.value) })} />
-                  </label>
-                  <label>星场 {Math.round(appearance.starfieldOpacity * 100)}%
-                    <input type="range" min="0" max="1" step="0.05" value={appearance.starfieldOpacity} onChange={(e) => updateAppearance({ starfieldOpacity: Number(e.target.value) })} />
-                  </label>
-                  <label>轨道 {Math.round(appearance.orbitOpacity * 100)}%
-                    <input type="range" min="0" max="1" step="0.05" value={appearance.orbitOpacity} onChange={(e) => updateAppearance({ orbitOpacity: Number(e.target.value) })} />
-                  </label>
+                  <ParameterRange label="压暗强度" min={0} max={60} step={1} unit="%" value={appearance.dim * 100}
+                    onChange={n => updateAppearance({ dim: n / 100 })} />
+                  <ParameterRange label="混入强度" min={0} max={25} step={1} unit="%" value={appearance.smartTintStrength * 100}
+                    onChange={n => updateAppearance({ smartTintStrength: n / 100 })} />
+                  <ParameterRange label="焦点 X" min={0} max={100} step={1} unit="%" value={appearance.focalX}
+                    disabled={appearance.fit !== "cover"} onChange={focalX => updateAppearance({ focalX })} />
+                  <ParameterRange label="焦点 Y" min={0} max={100} step={1} unit="%" value={appearance.focalY}
+                    disabled={appearance.fit !== "cover"} onChange={focalY => updateAppearance({ focalY })} />
+                  <ParameterRange label="星场" min={0} max={100} step={5} unit="%" value={appearance.starfieldOpacity * 100}
+                    onChange={n => updateAppearance({ starfieldOpacity: n / 100 })} />
+                  <ParameterRange label="星环整体可见度" min={0} max={100} step={5} unit="%" value={appearance.orbitOpacity * 100}
+                    onChange={n => updateAppearance({ orbitOpacity: n / 100 })} />
                 </div>
 
                 <div className="cws-studio__row">
                   <label className="cws-check">
                     <SquishSwitch checked={appearance.smartTintEnabled} onChange={(e) => updateAppearance({ smartTintEnabled: e.target.checked })} />
-                    智能取色（默认关闭；提取一个主色混入玻璃）
-                  </label>
-                  <label>
-                    混入强度 {Math.round(appearance.smartTintStrength * 100)}%（上限 25%）
-                    <input type="range" min="0" max="0.25" step="0.01" value={appearance.smartTintStrength} onChange={(e) => updateAppearance({ smartTintStrength: Number(e.target.value) })} />
+                    智能取色，将壁纸主色混入玻璃
                   </label>
                 </div>
-
-                <div className="cws-studio__row">
-                  <span>玻璃层次</span>
-                  {(["clear", "balanced", "deep"] as const).map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      className={`cws-chip${glass.preset === preset ? " is-active" : ""}`}
-                      aria-pressed={glass.preset === preset}
-                      onClick={() => setPresetGlass(preset)}
-                    >
-                      {preset === "clear" ? "清透" : preset === "balanced" ? "平衡" : "实体"}
-                    </button>
-                  ))}
-                  <button type="button" className="cws-chip" aria-pressed={glass.reduceTransparency} onClick={() => {
-                    updateGlass({ reduceTransparency: !glass.reduceTransparency });
-                  }}>
-                    {glass.reduceTransparency ? "降低透明度：开" : "降低透明度：关"}
-                  </button>
-                  <button
-                    type="button"
-                    className="cws-chip"
-                    aria-expanded={advancedGlassOpen}
-                    onClick={() => setAdvancedGlassOpen((value) => !value)}
-                  >
-                    <SlidersHorizontal size={12} /> 玻璃辅助设置
-                  </button>
-                </div>
-
-                {advancedGlassOpen && (
-                  <div className="cws-glass-advanced" aria-label="玻璃辅助设置">
-                    {(
-                      [
-                        ["edgeGlow", "边缘辉光", 0, 0.5, 0.01],
-                        ["wallpaperDim", "壁纸压暗联动", 0, 0.6, 0.01],
-                        ["smartTint", "智能取色上限", 0, 0.25, 0.01],
-                      ] as const
-                    ).map(([key, label, min, max, step]) => (
-                      <label key={key}>
-                        <span>{label}<output>{glass[key]}</output></span>
-                        <input aria-label={label} type="range" min={min} max={max} step={step} value={glass[key]} onChange={(event) => updateGlass({ [key]: Number(event.target.value) })} />
-                      </label>
-                    ))}
-                  </div>
-                )}
-
-                <GlassSurfaceSettingsPanel settings={glass} onChange={next => updateGlass(next)} />
 
                 <div className="cws-url-wallpaper">
                   <div className="cws-url-wallpaper__head"><Link2 size={14} /><b>HTTPS URL</b><small>图片或最长 30 秒的 MP4/WebM；地址只保存在当前设备</small></div>
@@ -697,14 +708,15 @@ export function AppearanceSettingsStudio({
                 <div className="cws-studio__preview-starfield" style={{ opacity: appearance.starfieldOpacity * 0.55 }}>
                   <GalaxyBackground settings={prefs.galaxySettings} staticPreview mouseInteraction={false} reducedMotion={prefs.reducedMotion} visible={prefs.particleEffects && appearance.starfieldOpacity > 0} />
                 </div>
-                <span className="cws-studio__preview-label">静态预览 · 动画与鼠标跟随在工作区查看</span>
+                <span className="cws-studio__preview-label">静态预览，回到工坊可查看动画。</span>
               </div>
               <GalaxySettingsPanel settings={prefs.galaxySettings} themeHue={galaxyHueFromHex(selectedTheme.colors.cool)}
                 onChange={next => updatePreference("galaxySettings", next)} />
             </div>}
 
-            {section === "glow" && <CozeGlowSettingsPanel settings={prefs.cozeGlow} onChange={next => updatePreference("cozeGlow", next)} />}
+            {section === "glow" && <CozeGlowSettingsPanel onEnable={() => updatePreference("particleEffects", true)} />}
             {section === "loader" && <DialogueLoaderSettingsPanel settings={prefs.dialogueLoader} onChange={next => updatePreference("dialogueLoader", next)} />}
+            {section === "typography" && <TypographySettingsPanel key={user?.id ?? "guest"} />}
             {section === "effects" && (
               <div className="cws-studio__toggles">
                 {(
@@ -805,12 +817,12 @@ export function AppearanceSettingsStudio({
                 </button>
               </div>
             )}
-            {message && <p className="cws-studio__message" role="status">{message}</p>}
-            <div className="glass-settings-actions">
-              <span>{glassDirty ? "玻璃参数尚未保存" : glassLinkPending ? "玻璃已保存，壁纸联动待重试" : "玻璃参数已同步"}</span>
+            {message && !glassTab && <p className="cws-studio__message" role="status">{message}</p>}
+            {(glassTab || section==="effects" || glassDirty || glassLinkPending) && <div className="glass-settings-actions">
+              <span role="status">{glassTab && message && !glassLinkPending ? message : glassDirty ? "预览中，尚未保存" : glassLinkPending ? "玻璃已保存，壁纸联动待重试" : "玻璃设置已保存"}</span>
               <button type="button" className="cws-btn" disabled={!glassDirty && !glassLinkPending} onClick={cancelGlass}>{glassLinkPending && !glassDirty ? "取消未完成联动" : "取消玻璃调整"}</button>
-              <button type="button" className="cws-btn cws-btn--primary" disabled={wallpaperBusy || (!glassDirty && !glassLinkPending)} onClick={saveGlass}>{glassLinkPending && !glassDirty ? "重试壁纸联动" : "保存玻璃参数"}</button>
-            </div>
+              <button type="button" className="cws-btn cws-btn--primary" disabled={wallpaperBusy || (!glassDirty && !glassLinkPending)} onClick={saveGlass}>{glassLinkPending && !glassDirty ? "重试壁纸联动" : "保存玻璃设置"}</button>
+            </div>}
           </div>
         </div>
         {confirmClose && <div className="cws-studio__discard" role="alertdialog" aria-modal="true" aria-label="未保存的外观设置"
@@ -821,12 +833,12 @@ export function AppearanceSettingsStudio({
             event.preventDefault(); event.stopPropagation();
             setConfirmClose(false); dialogRef.current?.focus();
           }}>
-          <h3>{wallpaperBusy ? "壁纸操作仍在处理中" : glassLinkPending && !dirty && !glassDirty ? "壁纸联动尚未完成" : "外观设置尚未保存"}</h3>
+          <h3>{wallpaperBusy ? "壁纸操作仍在处理中" : typography.dirty && !dirty && !glassDirty ? "字体设置尚未保存" : glassLinkPending && !dirty && !glassDirty ? "壁纸联动尚未完成" : "外观设置尚未保存"}</h3>
           {glassLinkPending && <p>玻璃参数已保存。关闭会放弃未完成的壁纸压暗联动，不会撤销已保存的参数。</p>}
-          <p>{wallpaperBusy ? "关闭不会撤销已经开始的本机保存或删除，重新打开后请核对结果。未保存的玻璃参数、壁纸裁切和显示调整将放弃。" : "离开后将放弃未保存的玻璃参数、壁纸裁切和显示调整。"}</p>
+          <p>{wallpaperBusy ? "关闭不会撤销已经开始的本机保存或删除，重新打开后请核对结果。未保存的字体、玻璃参数、壁纸裁切和显示调整将放弃。" : "离开后将放弃未保存的字体、玻璃参数、壁纸裁切和显示调整。"}</p>
           <div>
             <button type="button" ref={keepEditingRef} onClick={() => { setConfirmClose(false); dialogRef.current?.focus(); }}>继续编辑</button>
-            <button type="button" onClick={() => { setDirty(false); setGlassDirty(false); setConfirmClose(false); onClose(); }}>{wallpaperBusy ? "关闭并稍后核对" : "放弃修改并关闭"}</button>
+            <button type="button" onClick={() => { setDirty(false); setGlassDirty(false); typography.cancel(); setConfirmClose(false); onClose(); }}>{wallpaperBusy ? "关闭并稍后核对" : "放弃修改并关闭"}</button>
           </div>
         </div>}
       </dialog>

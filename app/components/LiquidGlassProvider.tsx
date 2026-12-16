@@ -45,6 +45,10 @@ export function LiquidGlassProvider({ children }: { children: ReactNode }) {
     "--glass-blur": `${settings.blurPx}px`, "--glass-opacity": settings.opacity,
     "--glass-panel-strength": `${Math.round((.66 + settings.opacity * .7) * 100)}%`,
     "--glass-refraction": settings.refraction,
+    "--glass-light": settings.edgeGlow * 2,
+    "--glass-tint": `${Math.round(settings.opacity*100)}%`,
+    "--glass-curve": Math.min(1, surface.borderWidth * 3),
+    "--glass-warp": Math.min(1,Math.abs(surface.distortionScale)/160),
     "--glass-edge-glow": settings.edgeGlow, "--liquid-radius": `${surface.borderRadius}px`,
     "--liquid-smart-tint": `${settings.smartTint * 100}%`,
     "--liquid-background-opacity": surface.backgroundOpacity, "--liquid-saturation": surface.saturation,
@@ -52,11 +56,14 @@ export function LiquidGlassProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
+    const isDisplayChange = root.dataset.reduceTransparency !== String(settings.reduceTransparency)
+      || root.dataset.refractionEnabled !== String(settings.refractionEnabled)
+      || root.dataset.videoAutoplay !== String(settings.videoAutoplay);
     root.dataset.reduceTransparency = settings.reduceTransparency ? "true" : "false";
     root.dataset.refractionEnabled = settings.refractionEnabled ? "true" : "false";
     root.dataset.videoAutoplay = settings.videoAutoplay ? "true" : "false";
     for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, String(value));
-    window.dispatchEvent(new CustomEvent("tszh_preferences_changed"));
+    if (isDisplayChange) window.dispatchEvent(new CustomEvent("tszh_preferences_changed"));
   // All variables derive from the account's active settings, including drafts.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings]);
