@@ -3,6 +3,12 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const Database=require("better-sqlite3");
 const {PluginStore}=require("../plugin-system/store.js");
 
+// GitHub's Windows runners cold-start PowerShell, compile the job wrapper and
+// launch npm before the fixture can write its PID. Keep cancellation time bounded.
+const buildStartupMs = process.platform === "win32" && process.env.GITHUB_ACTIONS === "true"
+  ? 90_000
+  : 15_000;
+
 function setup(t,options={}){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"stzh-owned-plugin-build-")),db=new Database(":memory:");
   db.exec("CREATE TABLE users(id INTEGER PRIMARY KEY);INSERT INTO users VALUES(1);CREATE TABLE creative_projects(id TEXT PRIMARY KEY,user_id INTEGER);");
@@ -17,7 +23,7 @@ function setup(t,options={}){
 }
 const context={userId:1,previewId:"owned-preview",confirmation:{acceptsWeakSandboxRisk:true,acceptsOpenInternetBuildScripts:true}};
 
-test("owned build executes only after confirmation, produces the missing entry and does not inherit secrets",{timeout:15000},async t=>{
+test("owned build executes only after confirmation, produces the missing entry and does not inherit secrets",{timeout:buildStartupMs},async t=>{
   const f=setup(t);const previous=process.env.STZH_BUILDER_TEST_SECRET;process.env.STZH_BUILDER_TEST_SECRET="owned-parent-secret";
   t.after(()=>{if(previous===undefined)delete process.env.STZH_BUILDER_TEST_SECRET;else process.env.STZH_BUILDER_TEST_SECRET=previous;});
   await f.builder.prepare(f.payload,{userId:1});
@@ -72,12 +78,12 @@ test("service stop waits for build audit and staging cleanup before returning",{
   assert.deepEqual(fs.readdirSync(staging),[]);
 });
 
-test("stopping a live build terminates its script process as well as npm",{timeout:25000},async t=>{
-  const f=setup(t,{timeoutMs:20000});
+test("stopping a live build terminates its script process as well as npm",{timeout:buildStartupMs + 10_000},async t=>{
+  const f=setup(t,{timeoutMs:buildStartupMs + 5_000});
   f.payload.files["build.cjs"]="require('fs').writeFileSync('child.pid',String(process.pid));setInterval(()=>{},1000);";
   const outcome=f.builder.build(f.payload,context).then(()=>null,error=>error);
   let scriptPid;
-  const deadline=Date.now()+15000;
+  const deadline=Date.now()+buildStartupMs;
   while(Date.now()<deadline&&!scriptPid){
     for(const entry of f.builder.active){
       const file=path.join(entry.cwd,"child.pid");
