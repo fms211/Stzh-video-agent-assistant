@@ -11,7 +11,7 @@ Plan a short video from a brief, turn it into timed shots, and follow each gener
 | Creative studio · 03:26 | Coze agent, knowledge base and workflows · 02:03 |
 | --- | --- |
 | [![Play the creative studio walkthrough](docs/images/workshop-tour.jpg)](https://fms211.github.io/Stzh-video-agent-assistant/watch/workshop/) | [![Play the Coze agent, knowledge base and workflow walkthrough](docs/images/coze-tour.jpg)](https://fms211.github.io/Stzh-video-agent-assistant/watch/coze/) |
-| Sign in, set shot parameters, personalize the studio and follow a storyboard through tasks and the gallery. | Trace a camera move to its knowledge source, then explore montage, continuity, character-led montage and reference image workflows. |
+| Set shot parameters, personalize the studio and review storyboards, tasks and results. | Trace a camera move to its source and follow the nodes in four Coze workflows. |
 | [▶ Watch online](https://fms211.github.io/Stzh-video-agent-assistant/watch/workshop/) · [Download MP4](https://github.com/fms211/Stzh-video-agent-assistant/releases/download/v1.40.2/stzh-workshop-tour.mp4) | [▶ Watch online](https://fms211.github.io/Stzh-video-agent-assistant/watch/coze/) · [Download MP4](https://github.com/fms211/Stzh-video-agent-assistant/releases/download/v1.40.2/stzh-coze-tour.mp4) |
 
 Open either cover to watch the video, then choose a chapter in the player. Both recordings are in 1080p with Chinese captions and no audio.

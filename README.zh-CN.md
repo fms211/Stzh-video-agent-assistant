@@ -11,7 +11,7 @@
 | 创意工坊全流程 · 03:26 | Coze 智能体、知识库与工作流 · 02:03 |
 | --- | --- |
 | [![播放创意工坊全流程操作](docs/images/workshop-tour.jpg)](https://fms211.github.io/Stzh-video-agent-assistant/watch/workshop/) | [![播放 Coze 智能体、知识库和四条工作流演示](docs/images/coze-tour.jpg)](https://fms211.github.io/Stzh-video-agent-assistant/watch/coze/) |
-| 从登录、参数抽屉和个性化设置，到分镜、任务中心和创作画廊。 | 从运镜知识库的引用出发，查看混剪、连贯、IP 混剪和角色参考图四条工作流。 |
+| 设置工坊参数和外观，查看分镜、任务和作品。 | 追溯运镜知识库引用，查看四条工作流的节点编排。 |
 | [▶ 在线播放](https://fms211.github.io/Stzh-video-agent-assistant/watch/workshop/) · [下载 MP4](https://github.com/fms211/Stzh-video-agent-assistant/releases/download/v1.40.2/stzh-workshop-tour.mp4) | [▶ 在线播放](https://fms211.github.io/Stzh-video-agent-assistant/watch/coze/) · [下载 MP4](https://github.com/fms211/Stzh-video-agent-assistant/releases/download/v1.40.2/stzh-coze-tour.mp4) |
 
 点击封面进入播放页，再从章节列表跳到感兴趣的部分。两部视频均为 1080p，内嵌中文字幕，无音轨。
